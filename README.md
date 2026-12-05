@@ -43,7 +43,7 @@ Au premier démarrage, la base vide reçoit automatiquement les données de dém
 
 | Rôle | Téléphone | Mot de passe |
 |---|---|---|
-| Administrateur | +237600000000 | admin-bendskin-2026 |
+| Administrateur | c | admin-bendskin-2026 |
 | Passagère (Aïcha Mbarga) | +237677000001 | motdepasse-demo |
 | Passager (Jean-Paul Essomba) | +237677000002 | motdepasse-demo |
 | Chauffeurs chf-1 à chf-4 | +237699000001 à +237699000004 | motdepasse-demo |

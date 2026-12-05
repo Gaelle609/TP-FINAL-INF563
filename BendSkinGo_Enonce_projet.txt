@@ -1,0 +1,324 @@
+Projet final INF563, BendSkin Go : énoncé
+
+
+
+
+                                     Projet final
+                          Vérifier et valider BendSkin Go
+
+                      INF563, Vérification et Validation de Logiciel
+                           Master 2 professionnel SIGL, semestre 1
+                               Enseignant : Evaris Fomekong
+
+                             Énoncé du projet, travail en groupe
+
+
+
+
+                                                                       1
+         Projet final INF563, BendSkin Go : énoncé
+1. Contexte
+Une jeune entreprise de Douala a développé BendSkin Go, une application web pour réserver et payer un
+moto-taxi. La première version est prête. Avant de la mettre en production, l'entreprise vous demande de la
+vérifier et de la valider : vous êtes son équipe qualité.
+Vous y retrouverez tout ce que nous avons vu en cours. La distance GPS est un calcul numérique. Le tarif,
+la commission et le paiement par Mobile Money sont des règles métier qui manipulent de l'argent.
+L'inscription des chauffeurs repose sur la validation de saisies. Une course passe par une suite d'états. Les
+montants et les distances ont des unités (mètres, secondes, FCFA). Enfin, l'ensemble est une application
+distribuée : une API REST, des pages web, une base MongoDB et une passerelle de paiement externe.
+
+ Avant de commencer
+ L'application qui vous est remise contient des défauts. Votre travail consiste à les trouver, à les
+ démontrer par des tests automatisés et à les documenter. Vous ne les corrigez pas.
+ Votre seule référence est le cahier des charges (document « Cahier des charges BendSkin Go, version
+ 1.0 »). Le code ne fait pas foi : s'il contredit le cahier des charges, c'est un défaut.
+ Chaque groupe reçoit sa propre version, avec ses propres défauts. Les tests d'un autre groupe ne vous
+ serviront donc pas, et une copie se repère vite.
+
+
+2. Objectifs
+Ce projet reprend le cours dans son ensemble. À la fin, chaque membre du groupe doit savoir :
+  ❖ partir des risques pour décider quoi tester en priorité, et l'écrire dans un plan de test ;
+  ❖ construire des cas de test méthodiquement (classes d'équivalence, valeurs limites, tables de
+    décision, transitions d'états, MC/DC) et justifier chaque oracle, y compris quand on ne connaît pas
+    le résultat attendu ;
+  ❖ vérifier un calcul par injection de fautes, par solution manufacturée, par analyse dimensionnelle ou
+    par encadrement ;
+  ❖ automatiser des tests unitaires, d'API et de bout en bout, puis mesurer ce qu'ils valent avec la
+    couverture et le score de mutation ;
+  ❖ mesurer la tenue en charge et la sécurité de l'application, et vérifier sa conformité à la loi
+    camerounaise sur les données personnelles ;
+  ❖ modéliser une partie critique en TLA+ et la vérifier avec un model checker ;
+  ❖ mettre tout cela dans un pipeline d'intégration continue avec des seuils de qualité, et rédiger des
+    rapports qu'un développeur peut exploiter.
+
+3. Ce qui vous est fourni
+ Élément                      Contenu
+ Code de l'application        Next.js 15 et TypeScript, MongoDB 7 (ou dépôt en mémoire), API REST, pages web.
+                              Voir le README.
+ Cahier des charges           Exigences fonctionnelles (EF-…) et non fonctionnelles (ENF-…) identifiées, paramètres
+                              métier, API, données de démonstration.
+ Exemples de tests            Un exemple par niveau : tests/unit, tests/api, tests/e2e (Playwright),
+                              tests/perf (k6), configuration Stryker.
+ Outils de test               tests/helpers/api.ts : appel de l'API en processus, sans serveur ; points d'accès
+                              de test (horloge, passerelle, journal).
+ Infrastructure               docker-compose.yml et Dockerfile (facultatifs, pour lancer l'application avec
+                              MongoDB), fichier .env.example, pipeline CI de départ
+                              (.github/workflows/ci.yml).
+
+
+
+                                                                                                                      2
+        Projet final INF563, BendSkin Go : énoncé
+Pour démarrer, il suffit de Node.js 22 : npm ci, puis npm run dev. L'application garde alors ses données
+en mémoire, ce qui suffit pour la plus grande partie du projet. Docker n'est pas obligatoire.
+Les lots 4 et 7 demandent en plus une vraie base MongoDB. Trois façons de l'obtenir, au choix : docker
+compose up --build si vous avez Docker ; une installation locale de MongoDB Community ; ou une
+base gratuite MongoDB Atlas en ligne. Dans les deux derniers cas, indiquez l'adresse de la base dans la
+variable MONGODB_URI du fichier .env.local, puis lancez npm run dev. Le README détaille ces trois
+options et donne les comptes de démonstration.
+
+4. Travail demandé
+Le travail est découpé en onze lots. Pour chacun, la séance du cours qui le prépare est indiquée entre
+parenthèses.
+
+Lot 1. Stratégie et plan de test (séance 10)
+Listez au moins dix risques produit, cotez-les (probabilité × impact) dans une matrice et déduisez-en vos
+priorités. Rédigez ensuite un plan de test court sur le modèle de la norme ISO/IEC/IEEE 29119-3 :
+périmètre, niveaux de test, technique retenue pour chaque risque, environnement, critères d'entrée et de
+sortie, livrables.
+
+Lot 2. Conception des tests (séances 3 et 4)
+  ❖ Pour chaque champ de l'inscription chauffeur (F1), donnez les classes d'équivalence valides et
+    invalides et les valeurs limites. Pensez aux classes usuelles par type vues en cours : entiers, chaînes,
+    dates, caractères accentués.
+  ❖ Pour le tarif (F3), faites de même sur la distance, l'attente et l'heure. L'heure pose aussi la question
+    du fuseau horaire.
+  ❖ Écrivez les tables de décision de l'annulation (F6) et de l'éligibilité d'un chauffeur (F4).
+  ❖ Dessinez le diagramme d'états d'une course (F5) et couvrez toutes les transitions, les interdites
+    comme les permises.
+  ❖ Pour chaque test, précisez les données d'entrée, le résultat attendu, l'oracle, la tolérance et la mesure
+    d'erreur, et justifiez vos choix (modèle de la séance 3).
+
+Lot 3. Tests unitaires, couverture et mutation (séances 5 et 9)
+Écrivez des tests unitaires paramétrés ( test.each) sur src/domain, avec des doublures (vi.fn,
+vi.spyOn) quand il en faut. Appliquez le critère MC/DC à la condition d'éligibilité (F4) : table de vérité,
+puis jeu de tests minimal. Commentez votre couverture de branches. Le score de mutation Stryker sur
+src/domain doit atteindre 80 % ; pour chaque mutant survivant, écrivez le test qui le tue ou expliquez
+pourquoi il est équivalent.
+
+Lot 4. Tests d'API et d'intégration (séance 12)
+Testez toutes les routes de l'API (codes de statut, contenu des réponses, droits d'accès) avec
+tests/helpers/api.ts. Faites au moins un parcours complet contre le serveur lancé avec MongoDB
+(par Docker, une installation locale ou Atlas), pour vérifier que les pièces s'assemblent. Ajoutez un test de
+contrat Pact écrit du côté d'une future application mobile, sur POST /api/estimations et GET
+/api/courses/:id.
+
+Lot 5. Vérification des calculs (séances 2 et 6)
+  ❖ Distance : vous ne connaissez pas toujours la valeur exacte attendue. Vérifiez des propriétés sur des
+    milliers de points (d(A, A) = 0, symétrie, inégalité triangulaire) et comparez le résultat à une
+    implémentation de référence que vous écrivez vous-mêmes.
+  ❖ Distance facturée : construisez des traces GPS dont vous connaissez la longueur, par exemple le
+    long d'un méridien (solution manufacturée).
+  ❖ Unités : repérez chaque grandeur qui a une unité (m, km, s, min, FCFA) et testez les conversions.
+
+                                                                                                            3
+        Projet final INF563, BendSkin Go : énoncé
+  ❖ Paiement : simulez un refus, une lenteur et un délai dépassé de la passerelle Mobile Money. Après
+    chaque panne, l'état de la course et la comptabilité doivent rester cohérents.
+  ❖ Concurrence : envoyez plusieurs demandes de paiement en même temps pour la même course.
+
+Lot 6. Tests de bout en bout (séance 12)
+Écrivez au moins cinq parcours Playwright qui font intervenir les trois rôles : estimation, commande et
+suivi d'une course, inscription d'un chauffeur avec saisies erronées, notation et affichage des avis, back-
+office. Organisez-les en page objects.
+
+Lot 7. Performance et profilage (séance 12)
+Écrivez des scénarios k6 avec seuils pour les exigences ENF-PERF-01 et 02 ; pour la seconde, lancez
+l'application avec MongoDB et créez d'abord 10 000 courses en base. Lancez un test d'endurance de 30
+minutes en surveillant la mémoire (ENF-PERF-03). Profilez enfin un point d'accès lent avec node --cpu-
+prof ou Chrome DevTools, et expliquez à partir du flame graph d'où vient la lenteur.
+
+Lot 8. Sécurité et conformité (séance 13)
+Faites une analyse STRIDE à partir du diagramme de flux de données de l'application. Passez les outils
+d'analyse statique (ESLint avec typescript-eslint, Semgrep), d'analyse des dépendances ( npm audit,
+Trivy) et d'analyse dynamique (OWASP ZAP), et triez ce qu'ils remontent : vrais problèmes d'un côté, faux
+positifs de l'autre. Automatisez des tests sur le contrôle d'accès, l'injection de contenu et les jetons, et fuzzez
+les validations. Vérifiez aussi que l'application respecte la loi n°2024/017 dans ses journaux et dans son
+traitement des données personnelles.
+
+Lot 9. Vérification formelle (séance 11)
+Modélisez en TLA+ le cycle de vie d'une course et son paiement, avec au moins deux demandes de
+paiement concurrentes. Le modèle doit vérifier trois choses : une course n'est jamais débitée deux fois, une
+course annulée ne démarre jamais, et une propriété de vivacité de votre choix. Lancez TLC. Si une propriété
+est violée, transformez la trace obtenue en test automatisé.
+
+Lot 10. Pipeline d'intégration continue (séance 9)
+Montez un pipeline GitHub Actions ou GitLab CI qui enchaîne vérification des types, tests unitaires et
+d'API, couverture, mutation, analyses statiques et de dépendances, construction et tests de bout en bout. Les
+seuils de qualité (couverture, score de mutation, aucune vulnérabilité élevée) sont écrits dans le dépôt et
+bloquent le pipeline.
+Un test qui révèle un défaut échoue forcément sur votre version. Préfixez son nom par ANO- et faites tourner
+ces tests dans un job séparé, autorisé à échouer : les seuils restent ainsi bloquants pour tout le reste.
+
+Lot 11. Rapports (séance 10)
+  ❖ Un rapport d'anomalie par défaut trouvé (modèle en annexe A), qui renvoie au test qui le démontre.
+  ❖ Une matrice de traçabilité qui relie exigences, tests et anomalies (modèle en annexe B).
+  ❖ Un rapport de test final de dix pages au plus : ce que vous avez testé, vos métriques, les défauts
+    trouvés, les risques qui restent et les limites de votre campagne. Soyez francs sur ce que vous
+    n'avez pas pu couvrir.
+
+5. Travail en groupe et dépôt Git
+Le projet se fait en groupe. Chaque groupe travaille dans un dépôt Git privé (GitHub ou GitLab), créé dès le
+début et partagé avec l'enseignant. Tout le travail y passe : tests, modèle TLA+, pipeline, documents.
+La contribution de chaque membre est prise en compte dans l'évaluation. Elle se lit dans l'historique du
+dépôt : commits, branches, demandes de fusion et revues. Travaillez donc chacun avec votre propre
+compte, faites des commits réguliers avec des messages clairs, et relisez le travail des autres avant de le
+
+
+                                                                                                                 4
+        Projet final INF563, BendSkin Go : énoncé
+fusionner. Un dépôt alimenté par une seule personne, ou rempli en un seul commit à la fin, ne permet pas de
+voir qui a fait quoi.
+
+6. Règles
+  ❖ Ne modifiez pas src/. Vos tests vont dans tests/ et n'utilisent que ce que l'application expose :
+    les fonctions exportées de src/domain, les routes de l'API et tests/helpers. Toute modification
+    de src/ est ignorée à l'évaluation.
+  ❖ Un test décrit ce que le cahier des charges demande, pas ce que l'application fait. Quand il révèle un
+    défaut, il échoue sur votre version : gardez-le tel quel, ne le désactivez pas.
+  ❖ Un test qui échoue sur une version conforme au cahier des charges est un faux positif, et il coûte
+    des points. Relisez la spécification avant de crier au défaut.
+
+7. Usage de l'IA
+Vous avez le droit d'utiliser des outils d'IA (assistants de code, chatbots). Vous n'avez pas le droit de leur
+confier le projet sans le comprendre, et l'évaluation est construite pour que cela se voie : la soutenance est
+individuelle et comporte une épreuve pratique (section 9).
+Tenez un journal d'usage de l'IA tout au long du projet (modèle en annexe D). Pour chaque usage notable,
+indiquez ce que vous avez demandé, ce que vous avez gardé, ce que vous avez rejeté et pourquoi, et
+comment vous avez vérifié le résultat. Ce journal est noté : un groupe qui montre qu'il a repéré et corrigé les
+erreurs de l'outil gagne des points, pas l'inverse.
+Vous restez responsables de chaque ligne rendue. Un oracle faux, ou un test qui passe sans rien vérifier,
+compte comme une erreur, que vous l'ayez écrit ou non. Le test de mutation est d'ailleurs un bon moyen de
+repérer ces tests vides avant nous.
+
+8. Livrables
+Tout est rendu dans le dépôt Git du groupe. L'enseignant fixera les dates de remise et de soutenance.
+  ❖ La matrice des risques et le plan de test (lot 1).
+  ❖ Le dossier de conception des tests (lot 2).
+  ❖ Les tests automatisés des lots 3 à 8, le modèle TLA+ et ses sorties (lot 9), le pipeline (lot 10).
+  ❖ Les rapports d'anomalie, la matrice de traçabilité et le rapport final (lot 11).
+  ❖ Le journal d'usage de l'IA (annexe D).
+
+Organisation attendue du dépôt :
+  tests/
+    unit/        tests unitaires (domain)
+    api/         tests d'API en processus
+    integration/ tests contre le serveur réel et MongoDB
+    contrat/     tests Pact
+    e2e/         Playwright
+    perf/        scripts k6 et résultats
+    securite/    tests de sécurité, fuzzing
+  formel/        modèle TLA+ (.tla, .cfg) et sorties TLC
+  docs/          plan de test, conception, rapports d'anomalie,
+                 matrice de traçabilité, rapport final, rapports d'outils
+  .github/workflows/ (ou .gitlab-ci.yml)
+
+
+9. Soutenance
+La soutenance se passe en groupe, mais elle est notée pour chaque étudiant. Elle comporte trois parties.
+  ❖ Une présentation de votre démarche et de vos principaux résultats, avec une démonstration sur
+    votre version de l'application.
+
+                                                                                                             5
+           Projet final INF563, BendSkin Go : énoncé
+  ❖ Une épreuve pratique. Vous recevez une nouvelle version de BendSkin Go qui contient un ou deux
+      défauts que votre version n'avait pas. Avec votre suite de tests et vos outils, vous devez les trouver
+      et écrire le test qui les démontre, devant le jury, dans un temps limité. Une suite de tests bien
+      construite fait une grande partie du travail ; une suite recopiée sans être comprise n'aide pas.
+  ❖ Des questions individuelles. Chaque membre peut être interrogé sur n'importe quel lot, pas
+      seulement le sien : pourquoi telle tolérance, ce qui prouve qu'un test vérifie vraiment quelque
+      chose, quel mutant il tue. On peut aussi vous demander de modifier un test en direct.
+L'historique du dépôt Git sert d'appui pendant les questions : on peut vous demander d'expliquer un commit
+que vous avez fait.
+
+10. Évaluation
+Le projet est noté sur 20. Une partie de la note est calculée automatiquement : vos tests Vitest (dossier
+tests/, sauf e2e et perf) sont exécutés sur une version corrigée de l'application, puis sur des versions qui
+ne contiennent chacune qu'un seul de vos défauts. Un défaut compte comme trouvé si au moins un de vos
+tests échoue sur la version qui le contient tout en passant sur la version corrigée.
+ Critère                        Ce qui est évalué                                                                  Points
+ Défauts détectés               Part des défauts de votre version révélés par au moins un de vos tests             5
+                                automatisés (mesure automatique) ; −0,5 point par faux positif
+ Conception et oracles          Classes, limites, tables, états, MC/DC ; oracles, tolérances et mesures d'erreur   3
+                                justifiés
+ Automatisation et              Tests lisibles et isolés à tous les niveaux ; couverture et score de mutation      3
+ efficacité                     commentés
+ Calculs, performance,          Lots 5, 7, 8 et 9 : démarche, résultats, interprétation                            3
+ sécurité, formel
+ Pipeline                       Reproductible, seuils versionnés et bloquants, job des anomalies séparé            1
+ Rapports et journal de         Rapports d'anomalie exploitables, traçabilité complète, risques résiduels ;        2
+ l'IA                           regard critique sur l'usage de l'IA
+ Soutenance (note               Présentation, épreuve pratique, réponses aux questions individuelles ;             3
+ individuelle)                  contribution visible dans le dépôt Git
+ Total                                                                                                             20
+
+
+La note de soutenance est propre à chaque étudiant. Si l'historique du dépôt et la soutenance montrent des
+contributions très inégales, le reste de la note peut aussi être ajusté pour chaque membre.
+
+Annexe A. Modèle de rapport d'anomalie
+ Rubrique                           Contenu attendu
+ Identifiant et titre               ANO-07 : le tarif de nuit n'est pas appliqué à 22 h 00 précises
+ Exigence violée                    EF-TAR-06
+ Environnement                      Version, commit, mode (mémoire ou MongoDB), fuseau du serveur
+ Étapes de reproduction             Requête exacte (ou test), données d'entrée
+ Résultat attendu / obtenu          Avec l'oracle utilisé et la tolérance éventuelle
+ Test qui le démontre               Chemin et nom du test automatisé (préfixe ANO-)
+ Sévérité et priorité               Justifiées par l'impact (argent, sécurité, utilisateurs)
+ Technique qui l'a révélé           Ex. valeurs limites, oracle métamorphique, injection de fautes, k6, ZAP…
+ Hypothèse de cause                 Facultatif : localisation probable dans le code
+
+
+
+                                                                                                                            6
+         Projet final INF563, BendSkin Go : énoncé
+Annexe B. Modèle de matrice de traçabilité
+ Exigence         Risque               Technique             Tests                                   Résultat       Anomalie
+ EF-TAR-03        R2 (montant faux)    Valeurs limites       tarif.test.ts › tranches limites        Échec          ANO-03
+ EF-PAI-03        R1 (double débit)    Test concurrent,      paiement.api.test.ts › concurrence      Succès         aucune
+                                       TLA+
+ …                …                    …                     …                                       …              …
+
+
+Annexe C. Correspondance avec les outils du cours
+ Cours (Java)                                     Ce projet (TypeScript)
+ JUnit 5, @ParameterizedTest                      Vitest, test.each
+ Mockito                                          vi.fn, vi.spyOn, vi.mock ; dépôt en mémoire (fake)
+ JaCoCo                                           vitest --coverage (v8)
+ PIT                                              Stryker
+ REST Assured                                     tests/helpers/api.ts, fetch, Playwright request
+ Testcontainers                                   MongoDB par Docker, installation locale ou Atlas (Testcontainers
+                                                  pour Node si Docker est disponible)
+ Pact JVM                                         Pact JS
+ SpotBugs, SonarQube                              ESLint + typescript-eslint, SonarQube, Semgrep
+ OWASP Dependency-Check                           npm audit, Trivy
+ JFR, VisualVM                                    node --cpu-prof, node --inspect + Chrome DevTools, Clinic.js
+ JML                                              assertions et contrats dans les tests ; TLA+ pour le modèle
+
+
+Annexe D. Modèle de journal d'usage de l'IA
+Une ligne par usage notable. Gardez le journal dans docs/journal-ia.md et tenez-le à jour au fil du
+projet, pas à la fin.
+ Date       Membre         Outil       Demande              Gardé           Rejeté, et pourquoi           Vérification
+ 12/01      A. Mbarga      Copilot     Tests des tranches   4 cas sur 6     Deux cas copiaient la         Recalcul à la main,
+                                       du tarif                             valeur calculée par le code   mutation : 2 mutants
+                                                                            au lieu du cahier des         tués de plus
+                                                                            charges
+ …          …              …           …                    …               …                             …
+
+
+
+
+                                                                                                                                 7
+

@@ -1,0 +1,328 @@
+Cahier des charges BendSkin Go, version 1.0
+
+
+
+
+                                   BendSkin Go
+     Cahier des charges fonctionnel et technique, version 1.0
+
+                      INF563, Vérification et Validation de Logiciel
+                            Master 2 professionnel SIGL, semestre 1
+                                Enseignant : Evaris Fomekong
+
+                            Document de référence du projet final
+
+
+
+
+                                                                       1
+          Cahier des charges BendSkin Go, version 1.0
+1. Présentation
+BendSkin Go sert à réserver et payer un moto-taxi (« bend-skin ») à Douala. Le passager demande d'abord
+une estimation, puis commande sa course. Le système lui envoie le chauffeur disponible le plus proche, suit
+la course, calcule le prix à partir de la trace GPS et encaisse le paiement par Orange Money ou MTN MoMo.
+Les chauffeurs s'inscrivent en ligne, et l'administrateur suit l'activité depuis un back-office.
+Ce document fait foi. Si l'application se comporte autrement que ce qui est écrit ici, c'est un défaut de
+l'application. Chaque exigence a un identifiant (par exemple EF-TAR-03) : reprenez-le dans votre matrice
+de traçabilité et dans vos rapports d'anomalie.
+
+ Conventions
+ Les montants sont en FCFA entiers, puisque le FCFA n'a pas de sous-unité. Les distances sont en mètres
+ entiers, sauf mention contraire.
+ L'heure de référence est celle de Douala (UTC+1, sans heure d'été), quel que soit le fuseau du serveur.
+ « ⌈x⌉ » désigne l'arrondi à l'entier supérieur ; « arrondi » sans précision désigne l'arrondi au plus proche.
+
+1.1 Acteurs
+ Acteur                         Description
+ Visiteur                       Personne non connectée : peut estimer une course et s'inscrire.
+ Passager                       Commande, suit, annule, paie et note ses courses.
+ Chauffeur                      Signale son arrivée, démarre et termine les courses qui lui sont attribuées ; peut annuler.
+ Administrateur                 Consulte toutes les courses et les statistiques (back-office).
+ Passerelle Mobile Money        Système externe (Orange Money, MTN MoMo) qui débite le passager. Simulée dans
+                                cette version.
+
+
+1.2 Paramètres métier
+ Paramètre                              Valeur
+ Prise en charge                        300 FCFA, premier kilomètre (1 000 m) inclus
+ Prix de la distance                    75 FCFA par tranche de 500 m entamée au-delà de 1 000 m
+ Franchise d'attente                    180 secondes
+ Prix de l'attente                      25 FCFA par minute entamée au-delà de la franchise
+ Majoration de nuit                     +30 % si l'heure de prise en charge (Douala) est dans [22:00 ; 06:00[
+ Arrondi du montant                     au multiple de 25 FCFA supérieur
+ Montant minimum                        500 FCFA
+ Distance maximale                      30 000 m
+ Coefficient de détour (estimation)     1,25
+ Commission de la plateforme            15 % du montant, arrondie au FCFA le plus proche, une moitié exacte arrondie
+                                        au supérieur
+ Rayon d'attribution                    3 km
+ Note minimale                          4,0 (sauf nouveau chauffeur)
+ Nouveau chauffeur                      moins de 10 courses effectuées
+ Rayon terrestre                        6 371 000 m
+ Délai de la passerelle                 5 000 ms au plus
+ Jeton d'authentification               JWT HS256, secret fourni par la variable d'environnement JWT_SECRET (32
+                                        caractères au moins), validité 2 heures
+
+
+
+                                                                                                                              2
+       Cahier des charges BendSkin Go, version 1.0
+Paramètre                             Valeur
+Cache des estimations                 1 000 entrées au plus, durée de vie 5 minutes
+
+
+2. Exigences fonctionnelles
+2.1 F1. Inscription d'un chauffeur
+Route POST  /api/chauffeurs. Champs : nom, telephone, motDePasse, permis, plaque,
+dateNaissance (AAAA-MM-JJ), anneeMoto (entier), position {lat, lon}.
+
+Id                 Exigence
+EF-CHF-01          Nom : 2 à 50 caractères, commence par une lettre ; lettres Unicode (accents compris : é, è, ô, ç…),
+                   espace, tiret et apostrophe autorisés. Ex. valides : « Paul Ngô », « Hervé N'Diaye », « Jean-Paul ».
+EF-CHF-02          Téléphone : « +237 » suivi de 9 chiffres dont le premier est 6 ou 2, sans espace. Ex.
+                   +237699123456.
+EF-CHF-03          Mot de passe : 8 caractères au moins.
+EF-CHF-04          Permis : 2 lettres majuscules suivies de 7 chiffres. Ex. LT1234567.
+EF-CHF-05          Plaque : 2 lettres majuscules, une espace, 3 ou 4 chiffres, une espace, 2 lettres majuscules ; 12
+                   caractères au plus. Ex. LT 123 AB, CE 4567 CD. (Format propre à l'application.)
+EF-CHF-06          Âge : 21 ans révolus au moins à la date d'inscription (date de Douala). Une personne née le
+                   24/11/2005 n'a pas 21 ans le 23/11/2026.
+EF-CHF-07          Moto : année de fabrication comprise entre (année courante − 9) et l'année courante, bornes
+                   incluses.
+EF-CHF-08          Position : latitude dans [−90 ; 90], longitude dans [−180 ; 180].
+EF-CHF-09          En cas d'erreur : statut 400 et corps { erreur, erreurs: { champ: message } }
+                   listant tous les champs invalides.
+EF-CHF-10          Téléphone déjà utilisé (par tout compte) : 409.
+EF-CHF-11          Un chauffeur créé est disponible, non suspendu, sans note, avec 0 course et 0 avertissement.
+                   Réponse 201 { id }.
+
+
+2.2 F2. Comptes et authentification
+Id                 Exigence
+EF-AUT-01          POST /api/auth/inscription {nom, telephone, motDePasse} crée un passager (mêmes
+                   règles que EF-CHF-01 à 03 ; 400, 409 comme pour les chauffeurs ; 201 sinon).
+EF-AUT-02          POST /api/auth/connexion {telephone, motDePasse} renvoie { token, role, id }
+                   ; identifiants incorrects : 401.
+EF-AUT-03          Les routes protégées exigent l'en-tête Authorization: Bearer <jeton>. Jeton absent,
+                   invalide ou expiré : 401 ; rôle ou propriétaire incorrect : 403.
+EF-AUT-04          Le jeton expire 2 heures après son émission.
+
+
+2.3 F3. Estimation d'une course
+Route POST /api/estimations. Entrée : depart, arrivee {lat, lon}, attenteSec (entier ≥ 0, 0 par
+défaut), heure (ISO 8601, heure courante par défaut). Accessible sans connexion.
+Id                 Exigence
+EF-TAR-01          La distance entre deux points est la distance orthodromique calculée par la formule de haversine
+                   avec un rayon terrestre de 6 371 000 m. Elle est symétrique et nulle pour deux points identiques.
+EF-TAR-02          Distance estimée = arrondi au mètre de (distance × 1,25).
+EF-TAR-03          Tranches = 0 si distance ≤ 1 000 m, sinon ⌈(distance − 1 000) / 500⌉.
+
+                                                                                                                          3
+           Cahier des charges BendSkin Go, version 1.0
+ Id                     Exigence
+ EF-TAR-04              Minutes d'attente facturées = 0 si attente ≤ 180 s, sinon ⌈(attente − 180) / 60⌉.
+ EF-TAR-05              Sous-total = 300 + 75 × tranches + 25 × minutes.
+ EF-TAR-06              Nuit : si l'heure de prise en charge à Douala est ≥ 22 h ou < 6 h, sous-total × 130 / 100.
+ EF-TAR-07              Montant = max(500, sous-total arrondi au multiple de 25 supérieur).
+ EF-TAR-08              Distance > 30 000 m : 422 « distance hors zone ». Coordonnées ou attente invalides : 400.
+ EF-TAR-09              Réponse : { distanceM, montant, detail: { tranches, minutesAttente,
+                        nuit } }.
+
+
+
+ Exemples de référence (jour)
+ 2 600 m, 0 s → 4 tranches → 300 + 300 = 600 FCFA.
+ 800 m, 0 s → 300 → minimum 500 FCFA.
+ 2 900 m, 240 s → 4 tranches, 1 minute → 300 + 300 + 25 = 625 FCFA.
+ De nuit, 2 600 m → 600 × 1,3 = 780 → arrondi à 800 FCFA.
+
+2.4 F4. Attribution d'un chauffeur
+Route POST /api/courses/:id/attribuer, réservée au passager de la course.
+ Id                     Exigence
+ EF-ATT-01              Un chauffeur est éligible si et seulement si : il est disponible et non suspendu et à 3 km au plus du
+                        point de départ et (sa note moyenne est ≥ 4,0 ou il a effectué moins de 10 courses).
+ EF-ATT-02              Le chauffeur choisi est l'éligible le plus proche du départ ; à distance égale, celui dont l'identifiant
+                        est le plus petit (ordre lexicographique).
+ EF-ATT-03              Aucun chauffeur éligible : 409, la course reste DEMANDEE.
+ EF-ATT-04              Après attribution : course ACCEPTEE, chauffeur indisponible, date d'acceptation enregistrée.
+
+
+2.5 F5. Cycle de vie d'une course
+Une course passe par les états suivants. Toute action non prévue dans l'état courant est refusée avec le statut
+409 ; une action par un acteur non autorisé est refusée avec 403.
+ Action         Route                                Acteur                État de départ        État d'arrivée
+ créer          POST /api/courses                    passager              aucun                 DEMANDEE
+                {depart, arrivee}
+ attribuer      POST                                 passager de la        DEMANDEE              ACCEPTEE
+                /api/courses/:id/attri               course
+                buer
+ arriver        …/arriver                            chauffeur assigné     ACCEPTEE              ARRIVEE
+ démarrer       …/demarrer                           chauffeur assigné     ARRIVEE               EN_COURS
+ terminer       …/terminer {trace,                   chauffeur assigné     EN_COURS              TERMINEE
+                attenteSec}
+ payer          …/payer {operateur}                  passager de la        TERMINEE              PAIEMENT_EN_COURS puis
+                                                     course                                      PAYEE (ou retour à
+                                                                                                 TERMINEE)
+ annuler        …/annuler                            passager ou           DEMANDEE,             ANNULEE
+                                                     chauffeur assigné     ACCEPTEE,
+                                                                           ARRIVEE
+ noter          …/noter {note, commentaire}          passager de la        PAYEE                 PAYEE
+                                                     course
+
+
+
+                                                                                                                                   4
+         Cahier des charges BendSkin Go, version 1.0
+ Id                   Exigence
+ EF-CYC-01            ANNULEE et PAYEE sont des états finaux : aucune transition n'en sort (sauf la notation pour
+                      PAYEE).
+ EF-CYC-02            GET /api/courses/:id : accessible au passager de la course, au chauffeur assigné et à
+                      l'administrateur ; 403 pour tout autre utilisateur ; 404 si la course n'existe pas.
+
+
+2.6 F6. Annulation
+Les frais d'annulation sont déterminés par la table de décision suivante. Ils sont enregistrés dans le champ
+fraisAnnulation de la course (pas de débit automatique dans cette version).
+
+ Règle    Annulée par       État                   Délai depuis          Frais          Effet chauffeur
+                                                   l'acceptation         passager
+ R1       passager          DEMANDEE               sans objet            0              aucun
+ R2       passager          ACCEPTEE               < 120 s               0              redevient disponible
+ R3       passager          ACCEPTEE               ≥ 120 s               200            redevient disponible
+ R4       passager          ARRIVEE                quelconque            300            redevient disponible
+ R5       chauffeur         ACCEPTEE ou            quelconque            0              +1 avertissement ; suspendu à 3
+                            ARRIVEE                                                     avertissements ; sinon redevient
+                                                                                        disponible
+
+
+2.7 F7. Fin de course et paiement
+ Id                   Exigence
+ EF-PAI-01            terminer : la trace contient au moins 2 points valides. Distance facturée = arrondi au mètre de la
+                      somme des distances des segments de la trace, sans arrondi intermédiaire.
+ EF-PAI-02            Montant = tarif (EF-TAR-03 à 08) avec cette distance, l'attente transmise et l'heure de démarrage
+                      de la course.
+ EF-PAI-03            payer : opérateur ORANGE ou MTN, sinon 400. Le passage TERMINEE →
+                      PAIEMENT_EN_COURS est atomique : si plusieurs demandes de paiement arrivent en même
+                      temps, une seule aboutit, les autres reçoivent 409. Le passager n'est jamais débité deux fois.
+ EF-PAI-04            Le système demande le débit à la passerelle et attend sa réponse 5 000 ms au plus.
+ EF-PAI-05            Succès : course PAYEE ; commission = 15 % du montant arrondie au FCFA le plus proche (une
+                      moitié exacte arrondie au supérieur) ; écritures : débit passager = montant, crédit chauffeur =
+                      montant − commission, commission plateforme ; le chauffeur compte une course de plus et
+                      redevient disponible.
+ EF-PAI-06            Refus de l'opérateur : 502 ; délai dépassé : 504. Dans les deux cas la course revient à
+                      TERMINEE, dernierPaiement vaut ECHEC ou DELAI, et aucune écriture n'est
+                      enregistrée.
+ EF-PAI-07            Invariant comptable : à tout instant, Σ débits passagers = Σ crédits chauffeurs + Σ commissions.
+
+
+
+ Exemples de commission
+ 600 FCFA → 90 ; 550 FCFA → 82,5 → 83 ; 525 FCFA → 78,75 → 79.
+
+2.8 F8. Notation
+ Id                   Exigence
+ EF-NOT-01            Note entière de 1 à 5 ; commentaire facultatif de 280 caractères au plus ; une seule notation par
+                      course, et seulement une course PAYEE (sinon 409 ; valeurs invalides : 400).
+ EF-NOT-02            La note du chauffeur est la moyenne de toutes ses notes.
+
+
+
+
+                                                                                                                           5
+       Cahier des charges BendSkin Go, version 1.0
+Id                   Exigence
+EF-NOT-03            Les commentaires sont affichés sur la page publique du chauffeur /chauffeurs/:id comme
+                     du texte : aucun contenu saisi par un utilisateur n'est interprété comme du HTML ou du script.
+
+
+2.9 F9. Back-office
+Id                   Exigence
+EF-ADM-01            GET /api/admin/courses?statut=&q= (administrateur) : filtre par état ; recherche
+                     insensible à la casse dans le nom du passager ou du chauffeur ; q de 50 caractères au plus, traité
+                     comme du texte.
+EF-ADM-02            GET /api/admin/stats (administrateur) : { nbCourses, chiffreAffaires,
+                     commissions, parChauffeur: [{ id, nom, nbCourses, revenusNets }] }
+                     sur les courses PAYEE. Les totaux sont exacts quel que soit leur ordre de grandeur.
+EF-ADM-03            Le calcul des statistiques effectue un nombre de lectures en base indépendant du nombre de
+                     courses.
+
+
+3. Exigences non fonctionnelles
+Id                      Catégorie           Exigence
+ENF-PERF-01             Performance         POST /api/estimations : latence p95 < 300 ms et taux d'erreur < 1 %
+                                            sous 20 utilisateurs virtuels pendant 1 minute.
+ENF-PERF-02             Performance         GET /api/admin/stats : p95 < 500 ms avec 10 000 courses payées en
+                                            base.
+ENF-PERF-03             Ressources          La mémoire du serveur reste stable (pas de croissance continue) lors d'un test
+                                            d'endurance de 30 minutes à charge constante.
+ENF-PERF-04             Robustesse          Aucune validation d'entrée ne prend plus de 50 ms, quelle que soit la saisie (pas
+                                            de déni de service par expression régulière).
+ENF-SEC-01              Sécurité            Contrôle d'accès vérifié côté serveur pour chaque ressource (pas d'accès à la
+                                            course d'un autre utilisateur).
+ENF-SEC-02              Sécurité            Le secret de signature des jetons n'est jamais écrit dans le code ; il provient de
+                                            l'environnement.
+ENF-SEC-03              Sécurité            Aucune donnée saisie n'est réinterprétée comme du code (HTML, script) à
+                                            l'affichage.
+ENF-SEC-04              Sécurité            Les dépendances ne présentent pas de vulnérabilité connue de gravité élevée ou
+                                            critique.
+ENF-CONF-01             Conformité          Loi n°2024/017 sur la protection des données personnelles : les journaux ne
+                                            contiennent ni numéro de téléphone complet (format masqué
+                                            +2376XXXXXX89), ni mot de passe, ni position GPS.
+ENF-ROB-01              Robustesse          Une panne ou une lenteur de la passerelle Mobile Money ne laisse jamais une
+                                            course dans un état incohérent (voir EF-PAI-06 et 07).
+ENF-HOR-01              Horloge             Toutes les règles dépendant de l'heure ou de la date utilisent l'heure de Douala,
+                                            quel que soit le fuseau du serveur.
+
+
+4. Interface de programmation (résumé)
+Méthode      Route                                                            Accès                                 Succès
+POST         /api/auth/inscription                                            public                                201
+POST         /api/auth/connexion                                              public                                200
+POST         /api/chauffeurs                                                  public                                201
+GET          /api/chauffeurs/:id                                              public                                200
+
+
+
+                                                                                                                                 6
+       Cahier des charges BendSkin Go, version 1.0
+ Méthode    Route                                                              Accès                              Succès
+ POST        /api/estimations                                                  public                             200
+ POST        /api/courses                                                      passager                           201
+ GET         /api/courses/:id                                                  passager, chauffeur, admin         200
+                                                                               concernés
+ POST        /api/courses/:id/{attribuer|arriver|demarrer|terminer|payer|      selon F5                           200
+             annuler|noter}
+ GET         /api/admin/courses, /api/admin/stats                              admin                              200
+
+
+Format des erreurs : { "erreur": "message" }, complété par "erreurs": { champ: message }
+pour les erreurs de validation.
+
+4.1 Points d'accès de test (TEST_MODE=1)
+Ces points d'accès servent aux tests : ils permettent de piloter le système (contrôlabilité) et de voir ce qu'il
+fait (observabilité). Ils n'existent pas en production.
+ Point d'accès                                         Rôle
+ en-tête X-Test-Now: <ISO 8601>                        remplace l'horloge du serveur pour la requête
+ POST /api/test/passerelle {mode: ok                   règle la passerelle Mobile Money simulée
+ | echec | delai, latenceMs}
+ GET /api/test/passerelle                              liste des débits réellement acceptés par l'opérateur
+ POST /api/test/reset                                  remet les données de démonstration
+ GET /api/test/journal                                 dernières lignes du journal applicatif
+
+
+5. Données de démonstration
+ Compte                              Téléphone                       Particularités
+ Administrateur                      +237600000000                   mot de passe « admin-bendskin-2026 »
+ Aïcha Mbarga (passagère)            +237677000001                   possède la course payée crs-demo-1
+ Jean-Paul Essomba (passager)        +237677000002                   aucune course
+ Paul Ngô (chf-1)                    +237699000001                   note ≈ 4,6, 12 courses, au point (4,0511 ; 9,7679)
+ Martin Fotso (chf-2)                +237699000002                   note ≈ 3,3, 11 courses : non éligible
+ Hervé N'Diaye (chf-3)               +237699000003                   nouveau chauffeur, sans note
+ Brice Tchoumi (chf-4)               +237699000004                   note ≈ 4,7, 3 courses
+Mot de passe des passagers et chauffeurs de démonstration : « motdepasse-demo ».
+
+
+
+
+                                                                                                                           7
+

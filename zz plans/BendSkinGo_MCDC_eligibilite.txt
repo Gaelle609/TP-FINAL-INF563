@@ -1,0 +1,191 @@
+==============================================================================================
+MODÈLE MC/DC : ÉLIGIBILITÉ D'UN CHAUFFEUR (F4, EF-ATT-01)
+Projet BendSkin Go · INF563 · Groupe : Gael, Daniel, Perville
+==============================================================================================
+Liens : lot 1 (risque R6) · lot 2 (partie II.4 : table de décision, tests ELI-1 à ELI-L7)
+        lot 3 (cette partie : critère MC/DC, table de vérité, jeu de tests minimal)
+Fichier de tests à créer : tests/unit/eligibilite.mcdc.test.ts   (on ne modifie jamais src/)
+
+1. LA DÉCISION
+----------------------------------------------------------------------------------------------
+Texte du cahier (EF-ATT-01) :
+  « Un chauffeur est éligible si et seulement si : il est disponible et non suspendu et à 3 km
+    au plus du point de départ et (sa note moyenne est ≥ 4,0 ou il a effectué moins de 10 courses). »
+
+Formule :   éligible = A ET B ET C ET (D OU E)
+
+  A  le chauffeur est disponible
+  B  le chauffeur n'est pas suspendu
+  C  la distance au point de départ est ≤ 3 000 m
+  D  la note moyenne est ≥ 4,0
+  E  le chauffeur a effectué moins de 10 courses (« nouveau chauffeur »)
+
+n = 5 conditions atomiques.
+  Conditions multiples : 2^5 = 32 tests.
+  MC/DC                : au minimum n + 1 = 6 tests (au plus 2n = 10).
+
+2. TABLE DE VÉRITÉ (ordre du cours : de VVVVV à FFFFF)
+----------------------------------------------------------------------------------------------
+ #    A  B  C  D  E   Décision
+ 1    V  V  V  V  V   V
+ 2    V  V  V  V  F   V
+ 3    V  V  V  F  V   V
+ 4    V  V  V  F  F   F
+ 5    V  V  F  V  V   F
+ 6    V  V  F  V  F   F
+ 7    V  V  F  F  V   F
+ 8    V  V  F  F  F   F
+ 9    V  F  V  V  V   F
+10    V  F  V  V  F   F
+11    V  F  V  F  V   F
+12    V  F  V  F  F   F
+13    V  F  F  V  V   F
+14    V  F  F  V  F   F
+15    V  F  F  F  V   F
+16    V  F  F  F  F   F
+17    F  V  V  V  V   F
+18    F  V  V  V  F   F
+19    F  V  V  F  V   F
+20    F  V  V  F  F   F
+21    F  V  F  V  V   F
+22    F  V  F  V  F   F
+23    F  V  F  F  V   F
+24    F  V  F  F  F   F
+25    F  F  V  V  V   F
+26    F  F  V  V  F   F
+27    F  F  V  F  V   F
+28    F  F  V  F  F   F
+29    F  F  F  V  V   F
+30    F  F  F  V  F   F
+31    F  F  F  F  V   F
+32    F  F  F  F  F   F
+
+La décision vaut V pour 3 lignes sur 32.
+
+3. PAIRES D'INDÉPENDANCE
+----------------------------------------------------------------------------------------------
+Une paire d'indépendance pour la condition X = deux lignes de la table qui ne diffèrent que par X
+et qui donnent deux décisions différentes. On écrit (i, j) = lignes i et j.
+
+  A : (1,17), (2,18), (3,19)   [3 paire(s)]
+  B : (1,9), (2,10), (3,11)   [3 paire(s)]
+  C : (1,5), (2,6), (3,7)   [3 paire(s)]
+  D : (2,4)   [1 paire(s)]
+  E : (3,4)   [1 paire(s)]
+
+Lecture : pour A, la paire (1,17) compare VVVVV (décision V) et FVVVV (décision F). Seul A change,
+la décision change : A influence seule le résultat.
+
+4. JEU MC/DC MINIMAL : 6 TESTS
+----------------------------------------------------------------------------------------------
+On part d'un test de base T1 (toutes les conditions vraies sauf E) puis on retourne une condition à la fois.
+
+  Test   Ligne   A  B  C  D  E   Décision
+  T1      2      V  V  V  V  F   V
+  T2     18      F  V  V  V  F   F
+  T3     10      V  F  V  V  F   F
+  T4      6      V  V  F  V  F   F
+  T5      4      V  V  V  F  F   F
+  T6      3      V  V  V  F  V   V
+
+  Paires retenues :
+    A : (T1, T2)  = lignes (2,18)
+    B : (T1, T3)  = lignes (2,10)
+    C : (T1, T4)  = lignes (2,6)
+    D : (T1, T5)  = lignes (2,4)
+    E : (T6, T5)  = lignes (3,4)
+
+  6 tests = n + 1 : c'est le minimum possible, chaque condition a sa paire.
+  Choix de la base : T1 (D vrai, E faux) sert de paire à A, B, C et D. E a besoin de D faux,
+  donc sa paire est (T6, T5), qui ne passe pas par T1.
+
+5. DONNÉES CONCRÈTES ET RÉSULTAT ATTENDU
+----------------------------------------------------------------------------------------------
+Oracle : le cahier (EF-ATT-01). Famille A (booléen) : égalité exacte, tolérance 0, mesure d'erreur 0 ou 1.
+Niveau : test unitaire sur la fonction d'éligibilité de src/domain (chauffeurs construits à la main,
+distance donnée en mètres). Les noms de la fonction et de ses champs sont à lire dans src/domain.
+
+  Test  disponible  suspendu  distance  note   courses   A B C D E   RA (éligible ?)
+  T1    oui       non        2999 m   4.0     10       V V V V F   oui
+  T2    non       non        2999 m   4.0     10       F V V V F   non
+  T3    oui       oui        2999 m   4.0     10       V F V V F   non
+  T4    oui       non        3001 m   4.0     10       V V F V F   non
+  T5    oui       non        2999 m   3.9     10       V V V F F   non
+  T6    oui       non        2999 m   3.9      9       V V V F V   oui
+
+Pourquoi ces valeurs (elles servent deux fois : MC/DC et valeurs limites du lot 2) :
+  - C vrai à 2 999 m et faux à 3 001 m : les deux voisins de la limite de 3 000 m.
+  - D vrai à 4,0 et faux à 3,9 : les deux voisins de la limite de la note.
+  - E faux à 10 courses et vrai à 9 : les deux voisins de la limite « moins de 10 ».
+  - Dans chaque paire, UNE SEULE valeur change : c'est ce qui rend la paire valable.
+
+6. CE QUE LE JEU TUE, ET CE QU'IL NE TUE PAS (lien avec la mutation, lot 3)
+----------------------------------------------------------------------------------------------
+Un mutant est une petite modification du code. Un test le « tue » si son résultat change.
+
+  Mutant                                                          Tué par (6 tests)        Avec ELI-L3 (3 000 m)
+  M1  condition A supprimée (disponibilité ignorée)               T2                       T2
+  M2  condition B supprimée (suspension ignorée)                  T3                       T3
+  M3  condition C supprimée (distance ignorée)                    T4                       T4
+  M4  condition D supprimée (note ignorée)                        T1                       T1, ELI-L3
+  M5  condition E supprimée (nombre de courses ignoré)            T6                       T6
+  M6  « D ou E » remplacé par « D et E »                          T1, T6                   T1, T6, ELI-L3
+  M7  « A et B » remplacé par « A ou B »                          T2, T3                   T2, T3
+  M8  note « ≥ 4,0 » remplacée par « > 4,0 »                      T1                       T1, ELI-L3
+  M9  courses « < 10 » remplacée par « ≤ 10 »                     T5                       T5
+  M10 distance « ≤ 3 000 » remplacée par « < 3 000 »              SURVIT                   ELI-L3
+  M11 distance « ≤ 3 000 » remplacée par « ≤ 3 001 »              T4                       T4
+  M12 note seuil 4,0 remplacé par 3,9                             T5                       T5
+
+Mutant(s) qui survivent aux 6 tests : M10.
+C'est un mutant de BORNE EXACTE : seul un test à exactement 3 000 m le tue (ELI-L3 du lot 2).
+Leçon (cours, MC/DC pas à pas) : MC/DC prouve que chaque condition compte, mais ne vérifie pas
+la valeur exacte d'une borne. On ajoute donc ELI-L3 au jeu. Total : 7 tests.
+
+Test complémentaire :
+  ELI-L3   disponible, non suspendu, 3 000 m, note 4,0, 10 courses   ->  éligible (« 3 km au plus »)
+  Une distance de 3 000 m exactement ne se fabrique pas avec des coordonnées : on la donne en mètres.
+
+7. CE QUE MC/DC NE COUVRE PAS ICI
+----------------------------------------------------------------------------------------------
+  - Un chauffeur SANS note mais avec 10 courses ou plus : le cahier ne dit pas s'il est éligible.
+    Pas d'oracle tant que la question n'est pas tranchée (question Q10 du lot 2).
+  - Le choix du chauffeur le plus proche, l'égalité de distance et les effets de l'attribution :
+    tests SEL-1 à SEL-6 du lot 2 (niveau API), pas de la condition d'éligibilité.
+  - La distance calculée à partir de coordonnées (haversine) : lot 5.
+
+8. SQUELETTE DE TEST (à adapter ; vérifier les noms réels dans src/domain)
+----------------------------------------------------------------------------------------------
+// tests/unit/eligibilite.mcdc.test.ts
+import { describe, test, expect } from 'vitest';
+// import { estEligible } from '../../src/domain/...';   // nom et chemin à lire dans src/domain
+
+// disponible, suspendu, distanceM, note, courses, attendu
+const cas: [string, boolean, boolean, number, number, number, boolean][] = [
+  ['T1', true, false, 2999, 4.0, 10, true],
+  ['T2', false, false, 2999, 4.0, 10, false],
+  ['T3', true, true, 2999, 4.0, 10, false],
+  ['T4', true, false, 3001, 4.0, 10, false],
+  ['T5', true, false, 2999, 3.9, 10, false],
+  ['T6', true, false, 2999, 3.9, 9, true],
+  ['ELI-L3', true, false, 3000, 4.0, 10, true],
+];
+
+describe('éligibilité : MC/DC sur A et B et C et (D ou E)', () => {
+  test.each(cas)('%s', (_nom, disponible, suspendu, distanceM, note, courses, attendu) => {
+    // construire le chauffeur et appeler la fonction du domaine, puis :
+    // expect(estEligible(chauffeur, distanceM)).toBe(attendu);
+  });
+});
+
+9. POUR LE DÉFENDRE À L'ORAL
+----------------------------------------------------------------------------------------------
+  1. MC/DC : chaque condition est montrée influençant seule la décision, par une paire de tests
+     qui ne diffèrent que par elle.
+  2. Ici 5 conditions : 32 combinaisons possibles, mais 6 tests suffisent (n + 1).
+  3. Exemple de paire : D se prouve avec T1 (note 4,0 -> éligible) et T5 (note 3,9 -> non éligible),
+     tous les autres champs étant identiques.
+  4. Pourquoi E a une paire à part : E ne compte que si D est faux (sinon D suffit déjà).
+  5. Limite : MC/DC ne teste pas la valeur exacte des bornes, d'où ELI-L3 en complément.
+  6. Risque : R6 (mauvais chauffeur attribué), criticité 4. Le cours justifie MC/DC par la criticité ;
+     ici on l'applique parce que le lot 3 le demande et que la condition mélange ET et OU.

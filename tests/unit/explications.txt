@@ -1,0 +1,102 @@
+Tests unitaires - Lot 3
+========================
+
+Ce que j'ai fait
+----------------
+Ecriture de 248 tests unitaires parametres (test.each) sur src/domain/.
+. eligibilite.test.ts	26
+. tarif.test.ts	62
+. inscription.test.ts	83
+. annulation.test.ts	15
+. transitions.test.ts	60
+. estimation.api.test.ts (exemple fourni)	2
+
+Chaque test :
+- teste UNE fonction exportee depuis src/domain
+- verifie UN resultat attendu calcule depuis le cahier des charges
+- utilise une tolerance de 0 (argent, booleens, identifiants)
+- echoue si le code se comporte autrement que le cahier
+
+Les 29 tests qui echouent revelent 5 defauts reels de l'application.
+Ils sont prefixes ANO- ou marquent clairement le defaut dans un commentaire.
+
+
+Oracles et tolerance
+--------------------
+Famille A : statuts, etats, booleens, identifiants
+  Oracle : valeur exacte du cahier des charges
+  Tolerance : 0 (egalite stricte)
+
+Famille B : montants FCFA, tranches, minutes, distances entieres
+  Oracle : calcul refait a la main depuis les formules du cahier
+  Tolerance : 0 FCFA (meme 1 FCFA laisserait passer une erreur de palier)
+
+Famille D : dates, heures, fuseau
+  Oracle : calcul a la main en heure de Douala (UTC+1)
+  Tolerance : 0 (egalite stricte)
+
+
+Organisation des fichiers
+--------------------------
+tarif.test.ts           F3 estimation et tarif (risque R5 priorite maximale)
+                        62 tests : distance, attente, heure, fuseau, nuit, arrondi
+                        21 echecs : minutesAttente faux, estNuit utilise UTC
+
+eligibilite.test.ts     F4 eligibilite chauffeur et MC/DC (risque R6)
+                        26 tests : table de decision, limites, MC/DC
+                        3 echecs : condition d'eligibilite mal parenthesee
+
+inscription.test.ts     F1 validation inscription chauffeur (risque R4)
+                        83 tests : 8 champs x classes + limites + fuseau + performance
+                        2 echecs : ageRevolu ne verifie pas si anniversaire passe
+
+annulation.test.ts      F6 regles d'annulation domaine (risque R8)
+                        15 tests : table de decision R1 a R5
+                        2 echecs : etat ARRIVEE non gere pour le passager (frais 300)
+
+transitions.test.ts     F5 cycle de vie et transitions (risque R7)
+                        60 tests : 8 etats x 6 actions
+                        0 echec : les transitions sont correctes
+
+
+Commandes
+---------
+Lancer tous les tests unitaires :
+  npm test
+
+Lancer un seul fichier :
+  npm test tests/unit/tarif.test.ts
+  npm test tests/unit/eligibilite.test.ts
+  npm test tests/unit/inscription.test.ts
+  npm test tests/unit/annulation.test.ts
+  npm test tests/unit/transitions.test.ts
+
+Avec couverture :
+  npm run test:couverture
+  npx vitest run --config vitest.coverage.config.ts --coverage
+
+
+Avec mutation (Stryker sur src/domain) :
+  npm run test:mutation
+  npx stryker run stryker.no-ano.config.mjs
+
+
+Mode watch (relance a chaque modification) :
+  npm test -- --watch
+
+
+Resultats attendus
+------------------
+248 tests au total
+219 passent (l'application respecte le cahier des charges)
+29 echouent (l'application viole le cahier des charges)
+
+Les 29 echecs demontrent 5 defauts :
+1. minutesAttente : formule fausse (a - 180/60 au lieu de (a-180)/60)
+2. estNuit : utilise l'heure UTC au lieu de l'heure Douala
+3. estEligible : un nouveau chauffeur ignore suspension et distance
+4. ageRevolu : ne verifie pas si l'anniversaire est passe dans l'annee
+5. decisionAnnulation : etat ARRIVEE retourne 0 ou 200 au lieu de 300 FCFA
+
+Ces tests restent tels quels : ils echouent parce que le code est faux,
+pas parce que les tests sont faux.

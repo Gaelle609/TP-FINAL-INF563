@@ -1,0 +1,779 @@
+Lot 2 : conception des tests de BendSkin Go
+
+Groupe : Gael, Daniel, Perville. Sources : cahier des charges v1.0 et séances 3 et 4 du cours INF563. Ce document dit quoi tester et quel résultat attendre. Le code des tests viendra aux lots 3 et 4.
+
+0. Comment lire ce document
+
+Le modèle de test (séance 3). Un test = scénario (SC), données d’entrée (DE), système sous test (g), résultat attendu (RA), mesure d’erreur (N), tolérance (Tol) et verdict (PASS, FAIL, ERROR ou INCONCLUSIF). Pour ne pas répéter ces colonnes sur chaque ligne, on définit quatre familles d’oracle. Chaque tableau indique sa famille.
+
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Famille                Sert pour                                                      Oracle (d’où vient RA)                                                                                  Mesure d’erreur N                    Tol
+  ---------------------- -------------------------------------------------------------- ------------------------------------------------------------------------------------------------------- ------------------------------------ -------------------
+  A                      statuts HTTP, états, booléens, identifiants                    valeur exacte écrite dans le cahier                                                                     égalité (0 ou 1)                     0
+
+  B                      montants FCFA, tranches, minutes, distance estimée en mètres   calcul de référence en entiers, refait à la main à partir du cahier (jamais le code de l’application)   écart absolu                         0
+
+  C                      distance haversine brute (nombre flottant)                     solutions manufacturées (méridien, équateur, antipodes)                                                 écart relatif, ou absolu si RA < 1   10⁻⁹
+
+  D                      dates, heures, fuseau                                          RA calculé à la main en heure de Douala (UTC+1)                                                         égalité                              0
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Pourquoi ces tolérances.
+
+-   Famille B : le FCFA n’a pas de sous-unité (conventions du cahier). Même 1 FCFA de tolérance laisserait passer une erreur de palier (600 au lieu de 625).
+
+-   Famille C : le bruit numérique attendu est de l’ordre de 10·ε ≈ 2·10⁻¹⁵ (ε ≈ 2,2·10⁻¹⁶ en double). Un mauvais rayon terrestre donne un écart relatif de 1,4·10⁻⁶ (rayon moyen 6 371 008,8 m) ou 1,1·10⁻³ (rayon équatorial 6 378 137 m). Tol = 10⁻⁹ est très au-dessus du bruit et très en dessous du plus petit défaut à détecter : ni faux échec, ni défaut raté.
+
+Règles de construction.
+
+-   Un seul champ invalide par test, tous les autres valides, sinon une erreur en masque une autre. Seul le test G1 combine toutes les erreurs.
+
+-   Valeurs limites à deux valeurs (ISTQB v4, séance 4) : la limite et sa voisine de l’autre classe. Elles sont marquées « limite ».
+
+-   L’horloge est fixée par l’en-tête X-Test-Now. Date de référence D0 = 2026-11-23T12:00:00Z (13 h 00 à Douala), année courante = 2026. On n’utilise jamais l’heure réelle.
+
+-   Ce que le cahier ne dit pas clairement n’a pas d’oracle : c’est renvoyé à la section 6 (un faux positif coûte 0,5 point).
+
+1. F1 : inscription d’un chauffeur (risque R4)
+
+Famille A. RA des cas valides (V) : 201 et { id }. RA des cas invalides (I) : 400 et la clé du champ dans erreurs. Charge valide de référence (chaque test ne change qu’un champ) :
+
+{ nom: 'Paul Ngô', telephone: '+237699123456', motDePasse: 'motdepasse-1', permis: 'LT1234567', plaque: 'LT 123 AB', dateNaissance: '1995-06-15', anneeMoto: 2022, position: { lat: 4.0511, lon: 9.7679 } }
+
+1.1 Nom (EF-CHF-01)
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                       Classe                                                                                  DE (nom)                                                           RA
+  ------------------------ --------------------------------------------------------------------------------------- ------------------------------------------------------------------ -----------------------
+  NOM-V1                   valide : lettres, accent, espace (cahier)                                               Paul Ngô                                                           201
+
+  NOM-V2                   valide : apostrophe (cahier)                                                            Hervé N'Diaye                                                      201
+
+  NOM-V3                   valide : tiret (cahier)                                                                 Jean-Paul                                                          201
+
+  NOM-V4                   valide : initiale accentuée en majuscule                                                Éloïse Çelik                                                       201
+
+  NOM-V5                   limite basse : 2 caractères                                                             Al                                                                 201
+
+  NOM-V6                   limite haute : 50 caractères                                                            A répété 50 fois                                                   201
+
+  NOM-I1                   limite : 1 caractère                                                                    A                                                                  400
+
+  NOM-I2                   limite : 51 caractères                                                                  A répété 51 fois                                                   400
+
+  NOM-I3                   vide, absent, null                                                                      chaîne vide, champ absent, null                                    400
+
+  NOM-I4                   commence par un chiffre                                                                 1Paul                                                              400
+
+  NOM-I5                   commence par un séparateur                                                              -Paul, 'Paul, une espace puis Paul                                 400
+
+  NOM-I6                   contient un chiffre                                                                     Paul2                                                              400
+
+  NOM-I7                   caractères spéciaux et injection                                                        Robert'); DROP TABLE x;--, <script>alert(1)</script>               400
+
+  NOM-I8                   emoji                                                                                   Paul😀                                                             400
+
+  NOM-I9                   type incorrect                                                                          le nombre 12345, l’objet {}                                        400
+
+  NOM-I10                  saisie très longue (ENF-PERF-04)                                                        10⁶ caractères a, puis aaaa…aaa!                                   400 en moins de 50 ms
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+NOM-I10 mesure aussi un temps : N = durée de la validation, Tol = 50 ms (valeur du cahier).
+
+1.2 Téléphone (EF-CHF-02 et 10)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                      Classe                                                                                           DE (telephone)                                                  RA
+  ----------------------- ------------------------------------------------------------------------------------------------ --------------------------------------------------------------- ---------------
+  TEL-V1                  valide, premier chiffre 6 (cahier)                                                               +237699123456                                                   201
+
+  TEL-V2                  valide, premier chiffre 2                                                                        +237299123456                                                   201
+
+  TEL-I1                  sans indicatif                                                                                   699123456                                                       400
+
+  TEL-I2                  limite : 8 chiffres                                                                              +23769912345                                                    400
+
+  TEL-I3                  limite : 10 chiffres                                                                             +2376991234567                                                  400
+
+  TEL-I4                  premier chiffre voisin de 6 et de 2                                                              +237599123456, +237799123456, +237199123456, +237399123456      400
+
+  TEL-I5                  avec espaces (le cahier dit « sans espace »)                                                     +237 699 123 456                                                400
+
+  TEL-I6                  sans le signe +                                                                                  237699123456                                                    400
+
+  TEL-I7                  lettre à la place d’un chiffre                                                                   +237A99123456                                                   400
+
+  TEL-I8                  vide, absent, null                                                                                                                                               400
+
+  TEL-I9                  déjà utilisé par un chauffeur de démo                                                            +237699000001                                                   409
+
+  TEL-I10                 déjà utilisé par un passager de démo (« par tout compte »)                                       +237677000001                                                   409
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+1.3 Mot de passe (EF-CHF-03)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                       Classe                                                                                                         DE (motDePasse)                                 RA
+  ------------------------ -------------------------------------------------------------------------------------------------------------- ----------------------------------------------- ----------------
+  MDP-V1                   limite : 8 caractères                                                                                          abcdefg1                                        201
+
+  MDP-V2                   8 caractères accentués (16 octets)                                                                             éééééééé                                        201
+
+  MDP-I1                   limite : 7 caractères                                                                                          abcdef1                                         400
+
+  MDP-I2                   7 caractères accentués (14 octets) : détecte un comptage en octets                                             ééééééé                                         400
+
+  MDP-I3                   vide, absent, null                                                                                                                                             400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+1.4 Permis (EF-CHF-04)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                      Classe                                                                                             DE (permis)                                                   RA
+  ----------------------- -------------------------------------------------------------------------------------------------- ------------------------------------------------------------- ---------------
+  PER-V1                  valide (cahier)                                                                                    LT1234567                                                     201
+
+  PER-V2                  valide, bornes des lettres et des chiffres                                                         AA0000000, ZZ9999999                                          201
+
+  PER-I1                  minuscules                                                                                         lt1234567                                                     400
+
+  PER-I2                  casse mixte                                                                                        Lt1234567                                                     400
+
+  PER-I3                  limite : 1 lettre                                                                                  T1234567                                                      400
+
+  PER-I4                  limite : 3 lettres                                                                                 LTA1234567                                                    400
+
+  PER-I5                  limite : 6 chiffres                                                                                LT123456                                                      400
+
+  PER-I6                  limite : 8 chiffres                                                                                LT12345678                                                    400
+
+  PER-I7                  chiffres avant les lettres                                                                         12LT34567                                                     400
+
+  PER-I8                  séparateur                                                                                         LT 1234567, LT-1234567                                        400
+
+  PER-I9                  vide, absent, null                                                                                                                                               400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+1.5 Plaque (EF-CHF-05)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                          Classe                                                                                                            DE (plaque)                             RA
+  --------------------------- ----------------------------------------------------------------------------------------------------------------- --------------------------------------- ------------------
+  PLA-V1                      valide, 3 chiffres, 9 caractères (cahier)                                                                         LT 123 AB                               201
+
+  PLA-V2                      valide, 4 chiffres, 10 caractères (cahier)                                                                        CE 4567 CD                              201
+
+  PLA-I1                      limite : 2 chiffres                                                                                               LT 12 AB                                400
+
+  PLA-I2                      limite : 5 chiffres                                                                                               LT 12345 AB                             400
+
+  PLA-I3                      sans espaces                                                                                                      LT123AB                                 400
+
+  PLA-I4                      minuscules                                                                                                        lt 123 ab                               400
+
+  PLA-I5                      1 lettre au début                                                                                                 L 123 AB                                400
+
+  PLA-I6                      3 lettres à la fin                                                                                                LT 123 ABC                              400
+
+  PLA-I7                      double espace                                                                                                     LT 123 AB                               400
+
+  PLA-I8                      tirets à la place des espaces                                                                                     LT-123-AB                               400
+
+  PLA-I9                      vide, absent, null                                                                                                                                        400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Le format le plus long fait 10 caractères : la borne « 12 caractères au plus » est donc redondante et ne demande aucun test de plus.
+
+1.6 Date de naissance (EF-CHF-06), famille D
+
+Horloge D0 (le 23/11/2026 à Douala) sauf mention.
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                  Classe                                                                                                   DE (dateNaissance)                                          RA
+  ------------------- -------------------------------------------------------------------------------------------------------- ----------------------------------------------------------- ---------------
+  DN-V1               limite : 21 ans aujourd’hui                                                                              2005-11-23                                                  201
+
+  DN-V2               21 ans et 1 jour                                                                                         2005-11-22                                                  201
+
+  DN-V3               nominal                                                                                                  1995-06-15                                                  201
+
+  DN-V4               né un 29 février (année bissextile)                                                                      2004-02-29                                                  201
+
+  DN-I1               limite : 21 ans demain (exemple du cahier)                                                               2005-11-24                                                  400
+
+  DN-I2               20 ans aujourd’hui                                                                                       2006-11-23                                                  400
+
+  DN-I3               date future                                                                                              2030-01-01                                                  400
+
+  DN-I4               date impossible                                                                                          2005-02-30, 2005-13-01, 2003-02-29                          400
+
+  DN-I5               format incorrect (attendu AAAA-MM-JJ)                                                                    24/11/2005, 2005-1-5                                        400
+
+  DN-I6               absente, null, nombre                                                                                                                                                400
+
+  DN-F1               limite fuseau : minuit à Douala, horloge 2026-11-23T23:00:00Z (= 24/11 00:00 à Douala)                   2005-11-24                                                  201
+
+  DN-F2               voisine : une seconde avant, horloge 2026-11-23T22:59:59Z (= 23/11 23:59:59 à Douala)                    2005-11-24                                                  400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+DN-F1 attrape un serveur qui lit la date en UTC : il verrait encore le 23/11 et refuserait à tort (ENF-HOR-01).
+
+1.7 Année de la moto (EF-CHF-07), famille D
+
+Horloge D0 : année courante 2026, plage valide 2017 à 2026.
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                            Classe                                                                                                   DE (anneeMoto)                                    RA
+  ----------------------------- -------------------------------------------------------------------------------------------------------- ------------------------------------------------- ---------------
+  MOTO-V1                       limite haute : année courante                                                                            2026                                              201
+
+  MOTO-V2                       limite basse : courante − 9                                                                              2017                                              201
+
+  MOTO-V3                       nominal                                                                                                  2022                                              201
+
+  MOTO-I1                       limite : année suivante                                                                                  2027                                              400
+
+  MOTO-I2                       limite : courante − 10                                                                                   2016                                              400
+
+  MOTO-I3                       valeurs extrêmes                                                                                         0, -1, 99999                                      400
+
+  MOTO-I4                       non entier                                                                                               2020.5                                            400
+
+  MOTO-I5                       type incorrect                                                                                           'abc', null, champ absent                         400
+
+  MOTO-F1a                      nouvel an à Douala, horloge 2026-12-31T23:30:00Z (= 01/01/2027 00:30), plage 2018 à 2027                 2027                                              201
+
+  MOTO-F1b                      même horloge                                                                                             2017                                              400
+
+  MOTO-F2a                      veille, horloge 2026-12-31T22:59:59Z (= 31/12/2026 23:59:59), plage 2017 à 2026                          2017                                              201
+
+  MOTO-F2b                      même horloge                                                                                             2027                                              400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+1.8 Position (EF-CHF-08)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                     Classe                                                                              DE (position)                                                                 RA
+  ---------------------- ----------------------------------------------------------------------------------- ----------------------------------------------------------------------------- ---------------
+  POS-V1                 limites de la latitude                                                              lat -90, 0, 90 (lon valide)                                                   201
+
+  POS-V2                 limites de la longitude                                                             lon -180, 0, 180 (lat valide)                                                 201
+
+  POS-V3                 coins du domaine                                                                    (90 ; 180) et (−90 ; −180)                                                    201
+
+  POS-I1                 limite : latitude juste hors domaine                                                lat 90.0001, -90.0001                                                         400
+
+  POS-I2                 latitude hors domaine                                                               lat 91, -91, 1000                                                             400
+
+  POS-I3                 limite : longitude juste hors domaine                                               lon 180.0001, -180.0001                                                       400
+
+  POS-I4                 longitude hors domaine                                                              lon 181, -181, 1000                                                           400
+
+  POS-I5                 type incorrect                                                                      lat ou lon 'abc', null, champ absent                                          400
+
+  POS-I6                 position absente, null, chaîne                                                                                                                                    400
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+1.9 Tests globaux
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Exigence                       Scénario                                                                                                                                                                                            RA
+  --------------- ------------------------------ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- ------------------------------------------------------------------------------------------------------------------------
+  G1              EF-CHF-09                      tous les champs invalides à la fois : { nom: '1', telephone: '699', motDePasse: 'abc', permis: 'x', plaque: 'x', dateNaissance: '2030-01-01', anneeMoto: 1900, position: { lat: 200, lon: 500 } }   400 ; erreurs contient une entrée pour chacun des 8 champs (on compare l’ensemble des clés, pas le texte des messages)
+
+  G2              EF-CHF-11                      inscription valide, puis lecture du chauffeur (GET /api/chauffeurs/:id)                                                                                                                             disponible, non suspendu, sans note, 0 course, 0 avertissement
+
+  G3              EF-CHF-10                      deux inscriptions avec le même téléphone                                                                                                                                                            201 puis 409 ; le premier compte est inchangé
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+2. F3 : estimation d’une course (risques R5 et R1)
+
+Pour tester le tarif, on appelle la fonction du domaine avec une distance en mètres, ce qui évite de fabriquer des coordonnées. On teste ensuite l’API avec de vraies coordonnées (2.5). Formules du cahier : tranches = 0 si d ≤ 1 000, sinon ⌈(d − 1 000) / 500⌉ ; minutes = 0 si a ≤ 180, sinon ⌈(a − 180) / 60⌉ ; sous-total = 300 + 75 × tranches + 25 × minutes ; nuit : × 130 / 100 ; montant = max(500, sous-total arrondi au multiple de 25 supérieur).
+
+2.1 Distance d (famille B, jour, attente 0 s)
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Classe                                                                             d (m)               tranches                sous-total                 montant RA
+  --------------- ---------------------------------------------------------------------------------- ------------------- ----------------------- -------------------------- -------------------------------
+  D-1             nulle                                                                              0                   0                       300                        500
+
+  D-2             exemple du cahier : minimum                                                        800                 0                       300                        500
+
+  D-3             limite : fin de la franchise                                                       1 000               0                       300                        500
+
+  D-4             limite : début de la tranche 1                                                     1 001               1                       375                        500
+
+  D-5             limite : fin de la tranche 1                                                       1 500               1                       375                        500
+
+  D-6             limite : début de la tranche 2                                                     1 501               2                       450                        500
+
+  D-7             limite : fin de la tranche 2                                                       2 000               2                       450                        500
+
+  D-8             limite : le sous-total dépasse 500                                                 2 001               3                       525                        525
+
+  D-9             fin de la tranche 3                                                                2 500               3                       525                        525
+
+  D-10            début de la tranche 4                                                              2 501               4                       600                        600
+
+  D-11            exemple du cahier                                                                  2 600               4                       600                        600
+
+  D-12            grande distance (maximum du cahier)                                                30 000              58                      4 650                      4 650
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Piège : le minimum de 500 FCFA masque les tranches 0 à 2 dans le montant (D-1 à D-7 donnent tous 500). On vérifie donc aussi detail.tranches, sinon un défaut sur les limites 1 000, 1 001, 1 500 et 1 501 passerait inaperçu.
+
+2.2 Attente a (famille B, jour, d = 2 600 m, 4 tranches)
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Classe                                                                       a (s)                      minutes                sous-total                 montant RA
+  --------------- ---------------------------------------------------------------------------- -------------------------- ---------------------- -------------------------- -------------------------------
+  A-1             aucune attente                                                               0                          0                      600                        600
+
+  A-2             dans la franchise                                                            1                          0                      600                        600
+
+  A-3             limite : fin de la franchise                                                 180                        0                      600                        600
+
+  A-4             limite : première seconde facturée                                           181                        1                      625                        625
+
+  A-5             fin de la minute 1                                                           240                        1                      625                        625
+
+  A-6             limite : début de la minute 2                                                241                        2                      650                        650
+
+  A-7             fin de la minute 2                                                           300                        2                      650                        650
+
+  A-8             début de la minute 3                                                         301                        3                      675                        675
+
+  A-9             très grande valeur (pas de débordement)                                      1 000 000                  16 664                 417 200                    417 200
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Exemple du cahier : 2 900 m et 240 s donnent 4 tranches et 1 minute, soit 625 FCFA.
+
+2.3 Heure et fuseau (famille D, d = 2 600 m, attente 0 s)
+
+Nuit si l’heure de Douala est dans [22:00 ; 06:00[. Jour = 600 FCFA, nuit = 800 FCFA. Ces tests se rejouent avec le serveur réglé sur d’autres fuseaux (variable TZ : UTC, America/New_York, Asia/Tokyo) : le résultat ne doit pas changer (ENF-HOR-01).
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Classe                                                      heure envoyée                                         heure à Douala          nuit            montant RA
+  --------------- ----------------------------------------------------------- ----------------------------------------------------- ----------------------- --------------- -------------------------------
+  H-1             nominal, midi                                               2026-11-23T12:00:00+01:00                             12:00:00                non             600
+
+  H-2             limite : dernière seconde de nuit                           2026-11-23T05:59:59+01:00                             05:59:59                oui             800
+
+  H-3             limite : début du jour                                      2026-11-23T06:00:00+01:00                             06:00:00                non             600
+
+  H-4             limite : dernière seconde de jour                           2026-11-23T21:59:59+01:00                             21:59:59                non             600
+
+  H-5             limite : début de la nuit                                   2026-11-23T22:00:00+01:00                             22:00:00                oui             800
+
+  H-6             minuit                                                      2026-11-23T00:00:00+01:00                             00:00:00                oui             800
+
+  H-7             fuseau : 22:00 à Douala écrit en UTC                        2026-11-23T21:00:00Z                                  22:00:00                oui             800
+
+  H-8             fuseau : 21:59:59 à Douala                                  2026-11-23T20:59:59Z                                  21:59:59                non             600
+
+  H-9             fuseau : 06:00 à Douala écrit en UTC                        2026-11-23T05:00:00Z                                  06:00:00                non             600
+
+  H-10            fuseau : 05:59:59 à Douala                                  2026-11-23T04:59:59Z                                  05:59:59                oui             800
+
+  H-11            fuseau : le jour suivant à Douala                           2026-11-23T23:30:00Z                                  00:30 (24/11)           oui             800
+
+  H-12            autre décalage : UTC−5                                      2026-11-23T23:00:00-05:00                             05:00 (24/11)           oui             800
+
+  H-13            autre décalage : UTC−5                                      2026-11-23T01:00:00-05:00                             07:00                   non             600
+
+  H-14            heure absente, horloge X-Test-Now: 2026-11-23T21:30:00Z     champ absent                                          22:30                   oui             800
+
+  H-15            heure absente, horloge D0                                   champ absent                                          13:00                   non             600
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+H-7, H-9, H-10 et H-11 sont les cas qui échouent si le code lit l’heure en UTC ou dans le fuseau du serveur.
+
+2.4 Majoration de nuit et arrondi (famille B)
+
+La majoration s’applique au sous-total, puis on arrondit au multiple de 25 supérieur, puis on applique le minimum.
+
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Classe                                                              d (m)            a (s)           calcul                                                montant RA
+  --------------- ------------------------------------------------------------------- ---------------- --------------- ----------------------------------------------------- -------------------------------
+  N-1             exemple du cahier                                                   2 600            0               600 × 1,3 = 780 → 800                                 800
+
+  N-2             le minimum s’applique après la majoration                           800              0               300 × 1,3 = 390 → 400 → minimum                       500
+
+  N-3             au-dessus du minimum                                                2 000            0               450 × 1,3 = 585 → 600                                 600
+
+  N-4             résultat à demi-palier                                              2 900            240             625 × 1,3 = 812,5 → 825                               825
+
+  N-5             déjà un multiple de 25 : pas d’arrondi au palier suivant            800              660             500 × 1,3 = 650                                       650
+
+  N-6             tranche limite en nuit                                              2 501            0               600 × 1,3 = 780 → 800                                 800
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+2.5 API : de vraies coordonnées (solutions manufacturées)
+
+On se place sur un méridien : un écart de latitude Δφ (en degrés) donne une distance brute de Δφ × 6 371 000 × π / 180 m. Les valeurs ci-dessous ont été choisies pour que 1,25 × distance brute soit à moins de 0,4 m de l’entier visé, donc distanceM est exact (famille B, Tol = 0).
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                départ                                      arrivée                                       distanceM RA                      autres entrées               montant RA
+  ----------------- ------------------------------------------- --------------------------------------------- --------------------------------- ---------------------------- -----------------------------
+  API-1             (0 ; 0)                                     (0,005755 ; 0)                                800                               jour, 0 s                    500
+
+  API-2             (0 ; 0)                                     (0,018705 ; 0)                                2 600                             jour, 0 s                    600
+
+  API-3             (0 ; 0)                                     (0,020864 ; 0)                                2 900                             jour, 240 s                  625
+
+  API-4             (0 ; 0)                                     (0 ; 0)                                       0                                 jour, 0 s                    500
+
+  API-5             arrivée et départ échangés (API-2)                                                        2 600                             symétrie                     600
+
+  API-6             (4,0511 ; 9,7679) Douala                    (3,8480 ; 11,5021) Yaoundé                    environ 242 000                                                422 « distance hors zone »
+
+  API-7             (0 ; 0)                                     (0 ; 180) antipodes                           environ 25 018 858                                             422
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Le corps de la réponse a la forme { distanceM, montant, detail: { tranches, minutesAttente, nuit } } (EF-TAR-09) : on vérifie les cinq valeurs, pas seulement le montant. Pour API-6 et API-7, distanceM n’est pas renvoyé (422) : on ne teste que le statut.
+
+2.6 Entrées invalides de l’estimation (famille A, RA = 400, risque R1)
+
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                Classe                                                                                         DE
+  ----------------- ---------------------------------------------------------------------------------------------- --------------------------------------------------------------------------------------
+  INV-1             latitude ou longitude de texte                                                                 depart.lat = 'abc'
+
+  INV-2             coordonnée null ou absente                                                                     arrivee.lon = null, depart absent
+
+  INV-3             latitude hors du globe                                                                         depart.lat = 200
+
+  INV-4             attente négative (limite : −1 voisine de 0)                                                    attenteSec = -1
+
+  INV-5             attente décimale                                                                               attenteSec = 1.5
+
+  INV-6             attente de texte                                                                               attenteSec = 'abc'
+
+  INV-7             valeur par défaut : attente absente                                                            champ absent, RA = 200 (attente prise à 0)
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+2.7 Distance haversine (famille C, Tol = 10⁻⁹, préparation du lot 5)
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                  Scénario                                                                                                 RA (m)
+  ------------------- -------------------------------------------------------------------------------------------------------- ---------------------------------------------------------------------------
+  HAV-1               deux points identiques                                                                                   0, exactement
+
+  HAV-2               1° de latitude le long d’un méridien, (0 ; 0) → (1 ; 0)                                                  111 194,92664455873 (= 6 371 000 × π / 180)
+
+  HAV-3               1° de longitude sur l’équateur, (0 ; 0) → (0 ; 1)                                                        111 194,92664455873
+
+  HAV-4               antipodes, (0 ; 0) → (0 ; 180) et (90 ; 0) → (−90 ; 0)                                                   20 015 086,79602057 (= π × 6 371 000)
+
+  HAV-5               symétrie : d(A, B) − d(B, A)                                                                             0, exactement
+
+  HAV-6               distance estimée de 1° de méridien                                                                       round(1,25 × 111 194,926…) = 138 994
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+3. F4 : éligibilité et choix du chauffeur (risque R6)
+
+Règle du cahier (EF-ATT-01) : éligible = C1 et C2 et C3 et (C4 ou C5), avec C1 disponible, C2 non suspendu, C3 à 3 000 m au plus du départ, C4 note moyenne ≥ 4,0, C5 moins de 10 courses effectuées. Cinq conditions donnent 32 combinaisons ; les « – » (indifférent) les réduisent à 6 règles.
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Conditions                                                                    R1                   R2                   R3                   R4                   R5                   R6
+  ----------------------------------------------------------------------------- -------------------- -------------------- -------------------- -------------------- -------------------- --------------------
+  C1 disponible                                                                 N                    O                    O                    O                    O                    O
+
+  C2 non suspendu                                                               –                    N                    O                    O                    O                    O
+
+  C3 distance ≤ 3 000 m                                                         –                    –                    N                    O                    O                    O
+
+  C4 note ≥ 4,0                                                                 –                    –                    –                    N                    O                    N
+
+  C5 moins de 10 courses                                                        –                    –                    –                    N                    –                    O
+
+  Éligible                                                                      non                  non                  non                  non                  oui                  oui
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Une règle = un cas de test (famille A, RA = éligible ou non). Ces tests sont unitaires : on construit les chauffeurs à la main et on donne la distance en mètres à la fonction du domaine.
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                   Règle                                         Chauffeur (DE)                                                                                           RA
+  -------------------- --------------------------------------------- -------------------------------------------------------------------------------------------------------- -------------------------------
+  ELI-1                R1                                            indisponible, non suspendu, à 500 m, note 4,6, 12 courses                                                non éligible
+
+  ELI-2                R2                                            disponible, suspendu, à 500 m, note 4,6, 12 courses                                                      non éligible
+
+  ELI-3                R3                                            disponible, non suspendu, à 5 000 m, note 4,6, 12 courses                                                non éligible
+
+  ELI-4                R4                                            disponible, non suspendu, à 500 m, note 3,3, 11 courses (profil de chf-2)                                non éligible
+
+  ELI-5                R5                                            à 500 m, note 4,6, 12 courses (profil de chf-1)                                                          éligible
+
+  ELI-6                R6                                            à 500 m, sans note, 0 course (profil de chf-3)                                                           éligible
+
+  ELI-7                R5                                            à 500 m, note 4,7, 3 courses (profil de chf-4)                                                           éligible
+
+  ELI-L1               limite : distance                             à 2 999 m, note 4,6, 12 courses                                                                          éligible
+
+  ELI-L2               limite : distance                             à 3 001 m, note 4,6, 12 courses                                                                          non éligible
+
+  ELI-L3               limite : distance exacte (« 3 km au plus »)   à 3 000 m, note 4,6, 12 courses                                                                          éligible
+
+  ELI-L4               limite : note                                 note moyenne 4,0 (notes 3 et 5), 12 courses                                                              éligible
+
+  ELI-L5               limite : note                                 note moyenne 3,9 (neuf notes de 4 et une de 3), 12 courses                                               non éligible
+
+  ELI-L6               limite : nombre de courses                    9 courses, note 3,3 (encore « nouveau »)                                                                 éligible
+
+  ELI-L7               limite : nombre de courses                    10 courses, note 3,3                                                                                     non éligible
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Si la fonction du domaine reçoit des coordonnées au lieu d’une distance, on décale le départ en latitude depuis la position du chauffeur : 0,026970° donne environ 2 998,93 m et 0,026989° environ 3 001,04 m. Une distance de 3 000 m exactement ne se fabrique pas avec des coordonnées (le calcul donne 3 000,000…03) : ELI-L3 se teste donc avec une distance donnée directement en mètres. La table de vérité MC/DC de cette condition est faite au lot 3.
+
+Choix du chauffeur et effets (API, EF-ATT-02 à 04). On crée les chauffeurs avec POST /api/chauffeurs à une position choisie, et on place le départ de la course loin de chf-1 (au moins 3 km) pour ne pas être gêné par les chauffeurs de démonstration.
+
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                  Scénario                                                                               RA
+  ------------------- -------------------------------------------------------------------------------------- -----------------------------------------------------------------------------------------------------------------------------------------------
+  SEL-1               deux chauffeurs éligibles, à 1 000 m et à 2 000 m du départ                            le chauffeur à 1 000 m est attribué
+
+  SEL-2               égalité : deux chauffeurs inscrits à la même position                                  le chauffeur dont l’identifiant est le plus petit en ordre lexicographique (RA = le minimum des deux identifiants comparés comme des chaînes)
+
+  SEL-3               aucun chauffeur éligible (départ en (0 ; 0), loin de tous)                             409 ; la course reste DEMANDEE
+
+  SEL-4               attribution réussie                                                                    course ACCEPTEE, chauffeur indisponible, date d’acceptation renseignée
+
+  SEL-5               une deuxième course demande le même chauffeur, resté seul                              409 (il est indisponible)
+
+  SEL-6               attribuer par un autre passager ; sans jeton                                           403 ; 401
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+4. F6 : annulation (risque R8)
+
+Table de décision du cahier, complétée par deux règles que le cahier suppose sans les écrire (R6 et R7) :
+
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Règle             Annulée par                                                                   État                                                      Délai depuis l’acceptation   Frais passager              Effet sur le chauffeur                                           Résultat
+  ----------------- ----------------------------------------------------------------------------- --------------------------------------------------------- ---------------------------- --------------------------- ---------------------------------------------------------------- ------------------------------
+  R1                passager                                                                      DEMANDEE                                                  sans objet                   0                           aucun                                                            ANNULEE
+
+  R2                passager                                                                      ACCEPTEE                                                  < 120 s                      0                           redevient disponible                                             ANNULEE
+
+  R3                passager                                                                      ACCEPTEE                                                  ≥ 120 s                      200                         redevient disponible                                             ANNULEE
+
+  R4                passager                                                                      ARRIVEE                                                   quelconque                   300                         redevient disponible                                             ANNULEE
+
+  R5                chauffeur assigné                                                             ACCEPTEE ou ARRIVEE                                       quelconque                   0                           +1 avertissement ; suspendu au 3ᵉ ; sinon redevient disponible   ANNULEE
+
+  R6                acteur autorisé                                                               EN_COURS, TERMINEE, PAIEMENT_EN_COURS, PAYEE ou ANNULEE   sans objet                   inchangés                   inchangés                                                        refus 409, état inchangé
+
+  R7                acteur non autorisé (autre passager, chauffeur non assigné, administrateur)   tout état                                                 sans objet                   inchangés                   inchangés                                                        refus 403, ou 401 sans jeton
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Le délai se pilote avec X-Test-Now : on attribue la course à l’instant T0, puis on annule à T0 + Δ. Les statuts, les états et les booléens sont de famille A ; les frais sont des FCFA entiers de famille B (Tol = 0).
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                    Règle                            Scénario (DE)                                                                             RA
+  --------------------- -------------------------------- ----------------------------------------------------------------------------------------- --------------------------------------------------------------------------------------
+  ANN-1                 R1                               passager annule une course DEMANDEE                                                       200 ; ANNULEE ; frais 0
+
+  ANN-2                 R2                               passager, ACCEPTEE, Δ = 0 s                                                               frais 0 ; chauffeur disponible
+
+  ANN-3                 R2, limite                       Δ = 119 s                                                                                 frais 0
+
+  ANN-4                 R2, limite                       Δ = 119,999 s (précision à la milliseconde)                                               frais 0
+
+  ANN-5                 R3, limite                       Δ = 120 s                                                                                 frais 200 ; chauffeur disponible
+
+  ANN-6                 R3                               Δ = 600 s                                                                                 frais 200
+
+  ANN-7                 R4                               passager, ARRIVEE, Δ = 0 s                                                                frais 300 ; chauffeur disponible
+
+  ANN-8                 R4                               passager, ARRIVEE, Δ = 600 s (le délai ne compte pas)                                     frais 300
+
+  ANN-9                 R5                               chauffeur assigné annule en ACCEPTEE (avertissements 0 → 1)                               frais 0 ; 1 avertissement ; disponible ; non suspendu
+
+  ANN-10                R5                               chauffeur annule en ARRIVEE (1 → 2)                                                       frais 0 ; 2 avertissements ; disponible ; non suspendu
+
+  ANN-11                R5, limite                       3ᵉ annulation du même chauffeur (2 → 3)                                                   3 avertissements ; suspendu ; plus éligible (attribuer renvoie 409 s’il est le seul)
+
+  ANN-12                R6                               passager annule une course EN_COURS, TERMINEE, PAYEE, puis ANNULEE                        409 ; état inchangé
+
+  ANN-13                R7                               chauffeur annule une course DEMANDEE (personne n’est assigné)                             403
+
+  ANN-14                R7                               autre passager, chauffeur non assigné, administrateur ; puis sans jeton                   403 ; 401
+
+  ANN-15                pas de débit automatique         après ANN-3, ANN-5 et ANN-7, lire GET /api/test/passerelle                                liste vide : aucun débit
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+PAIEMENT_EN_COURS est un état de passage, difficile à atteindre en API : la règle R6 y est testée au niveau du domaine (voir la section 5).
+
+5. F5 : cycle de vie d’une course (risque R7)
+
+[cycle de vie d’une course · 8 états, 13 transitions]
+
+cycle de vie d’une course · 8 états, 13 transitions
+
+Les traits sont les transitions permises. Toute autre action est refusée : 409 si l’acteur est autorisé, 403 sinon. PAYEE et ANNULEE sont des états finaux (EF-CYC-01), sauf la notation.
+
+5.1 Les 13 transitions permises
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Action                       De                                Vers                              Acteur                                  Garde
+  --------------- ---------------------------- --------------------------------- --------------------------------- --------------------------------------- --------------------------------------------------------------------
+  t1              créer                        aucun                             DEMANDEE                          passager                                
+
+  t2              attribuer                    DEMANDEE                          ACCEPTEE                          passager de la course                   un chauffeur éligible existe (sinon 409, la course reste DEMANDEE)
+
+  t3              arriver                      ACCEPTEE                          ARRIVEE                           chauffeur assigné                       
+
+  t4              démarrer                     ARRIVEE                           EN_COURS                          chauffeur assigné                       
+
+  t5              terminer                     EN_COURS                          TERMINEE                          chauffeur assigné                       trace d’au moins 2 points valides
+
+  t6              payer                        TERMINEE                          PAIEMENT_EN_COURS                 passager de la course                   opérateur ORANGE ou MTN ; passage atomique
+
+  t7              succès de la passerelle      PAIEMENT_EN_COURS                 PAYEE                             système                                 débit accepté
+
+  t8              refus de l’opérateur (502)   PAIEMENT_EN_COURS                 TERMINEE                          système                                 aucune écriture, dernierPaiement = ECHEC
+
+  t9              délai dépassé (504)          PAIEMENT_EN_COURS                 TERMINEE                          système                                 aucune écriture, dernierPaiement = DELAI
+
+  t10             annuler                      DEMANDEE                          ANNULEE                           passager                                
+
+  t11             annuler                      ACCEPTEE                          ANNULEE                           passager ou chauffeur assigné           
+
+  t12             annuler                      ARRIVEE                           ANNULEE                           passager ou chauffeur assigné           
+
+  t13             noter                        PAYEE                             PAYEE                             passager de la course                   pas encore noté (sinon 409)
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+5.2 Table états × actions : 47 couples interdits
+
+Huit états et sept actions donnent 56 couples. Neuf sont permis (t2 à t6, t10 à t13 hors t7 à t9, qui viennent de la passerelle) : il reste 47 couples interdits, chacun doit être refusé.
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  État \ action                                         attribuer               arriver             démarrer                 terminer                payer            annuler               noter
+  ----------------------------------------------------- ----------------------- ------------------- ------------------------ ----------------------- ---------------- --------------------- ---------------
+  DEMANDEE                                              t2                      409                 409                      409                     409              t10                   409
+
+  ACCEPTEE                                              409                     t3                  409                      409                     409              t11                   409
+
+  ARRIVEE                                               409                     409                 t4                       409                     409              t12                   409
+
+  EN_COURS                                              409                     409                 409                      t5                      409              409                   409
+
+  TERMINEE                                              409                     409                 409                      409                     t6               409                   409
+
+  PAIEMENT_EN_COURS                                     409                     409                 409                      409                     409              409                   409
+
+  PAYEE                                                 409                     409                 409                      409                     409              409                   t13
+
+  ANNULEE                                               409                     409                 409                      409                     409              409                   409
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Stratégie. Les 47 tests sortent d’un seul test.each construit à partir de ce tableau. Pour chaque couple : on met la course dans l’état, on appelle l’action avec un acteur autorisé pour cette action (le passager pour attribuer, payer, annuler et noter ; le chauffeur assigné pour arriver, démarrer et terminer), afin que le refus vienne bien de l’état et non des droits. RA (famille A) : 409 et course, chauffeur et comptabilité inchangés. Les sept couples de PAIEMENT_EN_COURS, état de passage, se testent au niveau du domaine, ou en API avec la passerelle en mode delai et une latence élevée pendant qu’une seconde requête arrive ; le couple (PAIEMENT_EN_COURS, payer) est le test de concurrence de EF-PAI-03.
+
+5.3 Droits d’accès (401 et 403)
+
+Chaque test se fait dans l’état où l’action est permise, pour ne pas mélanger 403 et 409.
+
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Action                                                                       Acteurs refusés (RA 403)
+  ---------------------------------------------------------------------------- --------------------------------------------------------------------------------------------------------------------------
+  créer                                                                        chauffeur, administrateur
+
+  attribuer, payer, noter                                                      un autre passager, un chauffeur, l’administrateur
+
+  arriver, démarrer, terminer                                                  un chauffeur non assigné, le passager, l’administrateur
+
+  annuler                                                                      un autre passager, un chauffeur non assigné, l’administrateur
+
+  GET /api/courses/:id                                                         un autre utilisateur : 403 ; course inexistante : 404 ; passager, chauffeur assigné et administrateur : 200 (EF-CYC-02)
+
+  toutes les routes protégées                                                  jeton absent, invalide ou expiré : 401
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+5.4 Séquences : couvrir les 13 transitions
+
+Couverture « toutes les transitions » (0-switch, séance 4). Les séquences S1 à S6 couvrent t1 à t13.
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Séquence                                                                        Transitions couvertes          RA
+  --------------- ------------------------------------------------------------------------------- ------------------------------ -------------------------------------------------------------------------
+  S1              créer, attribuer, arriver, démarrer, terminer, payer (succès), noter            t1 t2 t3 t4 t5 t6 t7 t13       état attendu à chaque étape ; finalement PAYEE
+
+  S2              … terminer, payer (passerelle echec), puis payer (passerelle ok)                t8, puis t6 t7                 502 ; TERMINEE ; dernierPaiement ECHEC ; aucune écriture ; puis PAYEE
+
+  S3              … terminer, payer (passerelle delai), puis payer (ok)                           t9, puis t6 t7                 504 ; TERMINEE ; dernierPaiement DELAI ; aucune écriture ; puis PAYEE
+
+  S4              créer, annuler                                                                  t10                            ANNULEE
+
+  S5              créer, attribuer, annuler                                                       t11                            ANNULEE
+
+  S6              créer, attribuer, arriver, annuler                                              t12                            ANNULEE
+
+  S7              S1, puis noter une seconde fois                                                 t13 puis refus                 409
+
+  S8              S5, puis démarrer, arriver, payer                                               refus × 3                      409 à chaque fois : une course annulée ne démarre jamais
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+S2 et S3 couvrent aussi les paires t8 → t6 et t9 → t6 (1-switch) : après un échec de paiement, le passager doit pouvoir payer de nouveau.
+
+Gardes.
+
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°                  Scénario                                                                    RA
+  ------------------- --------------------------------------------------------------------------- --------------------------------------------------------------------------------------------------------
+  GAR-1               terminer avec une trace de 0 ou 1 point                                     refus de classe 4xx (le cahier ne donne pas le code, voir la section 6) ; la course reste EN_COURS
+
+  GAR-2               payer avec l’opérateur AIRTEL, ou sans opérateur                            400 ; la course reste TERMINEE ; aucun débit
+
+  GAR-3               deux demandes payer simultanées pour la même course (EF-PAI-03)             une seule aboutit (200), l’autre reçoit 409 ; exactement un débit dans GET /api/test/passerelle
+  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+6. Questions à poser à l’enseignant
+
+Tant qu’une question n’est pas tranchée, on n’écrit pas d’oracle : un test faux coûte 0,5 point.
+
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  N°              Question sur le cahier                                                                                                                                                                     En attendant
+  --------------- ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ -----------------------------------------------------------------------------------
+  Q1              Nom : un nom qui finit par un séparateur (Ali ) ou écrit avec des accents décomposés (José en NFD) est-il valide ?                                                                         pas de test
+
+  Q2              Mot de passe : huit espaces comptent-ils comme 8 caractères ?                                                                                                                              pas de test
+
+  Q3              Permis, plaque, téléphone : une lettre accentuée, une espace insécable dans la plaque ou des chiffres non latins sont-ils valides ?                                                        pas de test
+
+  Q4              Erreur de position : la clé dans erreurs est-elle position ou position.lat ?                                                                                                               on teste seulement qu’une clé commence par position
+
+  Q5              Né un 29 février : à quelle date a-t-on 21 ans dans une année non bissextile (28/02 ou 01/03) ?                                                                                            pas de test
+
+  Q6              Distance maximale : 30 000 m s’entend-il de la distance brute ou de la distance estimée (× 1,25) ? Entre 24 000 m et 30 000 m bruts, les deux lectures donnent des réponses différentes.   on teste seulement sous 24 000 m bruts (200) et au-dessus de 30 000 m bruts (422)
+
+  Q7              Estimation : que répondre pour une heure invalide ou sans fuseau (2026-11-23T22:00:00) ? Et pour attenteSec à null ou en texte ('180') ?                                                   pas de test
+
+  Q8              Ordre des contrôles : un acteur non autorisé sur une action refusée par l’état donne-t-il 403 ou 409 ? Un téléphone en double avec un autre champ invalide donne-t-il 409 ou 400 ?         pas de test combiné
+
+  Q9              terminer avec moins de 2 points de trace : quel statut ?                                                                                                                                   on teste « classe 4xx et état inchangé »
+
+  Q10             Éligibilité : un chauffeur sans note mais avec 10 courses ou plus est-il éligible ?                                                                                                        pas de test
+
+  Q11             Création de course : quelles règles de validation pour depart et arrivee ? (le cahier n’en dit rien)                                                                                       seuls les cas clairement invalides : texte, absent
+
+  Q12             Année de la moto reçue en texte ('2020') : acceptée ?                                                                                                                                      pas de test
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+7. Récapitulatif
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Famille                                     Risque du lot 1                        Exigences                                     Cas décrits                                                   Codés au lot
+  ------------------------------------------- -------------------------------------- --------------------------------------------- ------------------------------------------------------------- ------------------------------
+  F1 inscription chauffeur                    R4                                     EF-CHF-01 à 11                                91 lignes                                                     3 (unitaire) et 4 (API)
+
+  F3 estimation et distance                   R5, R1                                 EF-TAR-01 à 09, ENF-HOR-01                    62 lignes                                                     3, 4 et 5
+
+  F4 éligibilité et attribution               R6                                     EF-ATT-01 à 04                                20 lignes                                                     3 (MC/DC) et 4
+
+  F6 annulation                               R8                                     F6 (R1 à R5)                                  15 lignes                                                     3 et 4
+
+  F5 cycle de vie                             R7                                     F5, EF-CYC-01 et 02, EF-PAI-03                47 couples interdits, 8 séquences, 3 gardes, droits d’accès   4 et 9 (TLA+)
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Ce document ne couvre pas encore R2 et R10 (pannes de la passerelle : lot 5), R9 (jetons : lots 4 et 8) ni R3 (à préciser, question Q11).
