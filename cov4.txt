@@ -1,0 +1,89 @@
+﻿
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mC:/Users/komol/Documents/MASTER II/inf 563/TP FINAL/2_Un_kit_par_groupe/bendskin-go-G02/bendskin-go[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32mΓ£ô[39m tests/unit/transitions.test.ts [2m([22m[2m60 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [31mΓ¥»[39m tests/unit/annulation.test.ts [2m([22m[2m15 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 29[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR1 : DEMANDEE -> frais 0, pas d'avertissement[32m 2[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR2 : ACCEPTEE, 0s -> frais 0[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR2 : ACCEPTEE, 119s -> frais 0[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR2 limite : ACCEPTEE, 119.999s -> frais 0[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR3 limite : ACCEPTEE, 120s -> frais 200[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - passager[2m > [22mR3 : ACCEPTEE, 600s -> frais 200[32m 0[2mms[22m[39m
+[31m   [31m├ù[31m decisionAnnulation - passager[2m > [22mANO-ANN-R4 : ARRIVEE, 0s -> frais 300[39m[32m 19[2mms[22m[39m
+[31m     ΓåÆ expected +0 to be 300 // Object.is equality[39m
+[31m   [31m├ù[31m decisionAnnulation - passager[2m > [22mANO-ANN-R4 : ARRIVEE, 600s -> frais 300 (le delai ne compte pas)[39m[32m 2[2mms[22m[39m
+[31m     ΓåÆ expected 200 to be 300 // Object.is equality[39m
+   [32mΓ£ô[39m decisionAnnulation - chauffeur[2m > [22mR5 : ACCEPTEE -> frais 0, avertissement[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m decisionAnnulation - chauffeur[2m > [22mR5 : ARRIVEE -> frais 0, avertissement[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m doitEtreSuspendu[2m > [22m0 avertissements -> suspendu=false[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m doitEtreSuspendu[2m > [22m1 avertissements -> suspendu=false[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m doitEtreSuspendu[2m > [22m2 avertissements -> suspendu=false[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m doitEtreSuspendu[2m > [22m3 avertissements -> suspendu=true[32m 0[2mms[22m[39m
+   [32mΓ£ô[39m doitEtreSuspendu[2m > [22m4 avertissements -> suspendu=true[32m 0[2mms[22m[39m
+node.exe : 
+At C:\Program Files\nodejs\npx.ps1:29 char:3
++   & $NODE_EXE $NPX_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[31mΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[39m[1m[41m Failed Tests 2 
+[49m[22m[31mΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[39m
+
+[41m[1m FAIL [22m[49m tests/unit/annulation.test.ts[2m > [22mdecisionAnnulation - 
+passager[2m > [22mANO-ANN-R4 : ARRIVEE, 0s -> frais 300
+[31m[1mAssertionError[22m: expected +0 to be 300 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 300[39m
+[31m+ 0[39m
+
+[36m [2mΓ¥»[22m tests/unit/annulation.test.ts:[2m54:29[22m[39m
+    [90m 52| [39m  [34mtest[39m([32m'ANO-ANN-R4 : ARRIVEE, 0s -> frais 
+300'[39m[33m,[39m () [33m=>[39m {
+    [90m 53| [39m    [35mconst[39m d [33m=[39m 
+[34mdecisionAnnulation[39m([32m'passager'[39m[33m,[39m 
+[32m'ARRIVEE'[39m[33m,[39m [34m0[39m)[33m;[39m
+    [90m 54| [39m    [34mexpect[39m(d[33m.[39mfraisPassager)[33m.[39m[34mtoBe[39
+m([34m300[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m 55| [39m  })[33m;[39m
+    [90m 56| [39m
+
+[31m[2mΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/2]ΓÄ»
+[22m[39m
+
+[41m[1m FAIL [22m[49m tests/unit/annulation.test.ts[2m > [22mdecisionAnnulation - 
+passager[2m > [22mANO-ANN-R4 : ARRIVEE, 600s -> frais 300 (le delai ne compte pas)
+[31m[1mAssertionError[22m: expected 200 to be 300 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 300[39m
+[31m+ 200[39m
+
+[36m [2mΓ¥»[22m tests/unit/annulation.test.ts:[2m59:29[22m[39m
+    [90m 57| [39m  test('ANO-ANN-R4 : ARRIVEE, 600s -> frais 300 (le delai ne compte 
+paΓÇª
+    [90m 58| [39m    [35mconst[39m d [33m=[39m 
+[34mdecisionAnnulation[39m([32m'passager'[39m[33m,[39m 
+[32m'ARRIVEE'[39m[33m,[39m [34m600[39m)[33m;[39m
+    [90m 59| [39m    [34mexpect[39m(d[33m.[39mfraisPassager)[33m.[39m[34mtoBe[39
+m([34m300[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m 60| [39m  })[33m;[39m
+    [90m 61| [39m})[33m;[39m
+
+[31m[2mΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[2/2]ΓÄ»
+[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m73 passed[39m[22m[90m (75)[39m
+[2m   Start at [22m 17:37:45
+[2m   Duration [22m 1.78s[2m (transform 147ms, setup 0ms, collect 267ms, tests 48ms, environment 1ms, prepare 778ms)[22m
+

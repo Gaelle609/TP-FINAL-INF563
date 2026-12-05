@@ -1,0 +1,213 @@
+Analyse des risques et plan de test
+
+Projet BendSkin Go · INF563, Vérification et Validation de logiciel
+
+Groupe : Gael, Daniel, Perville. Version 1, brouillon à valider par le groupe.
+
+1. Objet du document
+
+Ce document résume les 10 risques produit que le groupe a identifiés pour BendSkin Go, leur cotation et les priorités qui en découlent. Il présente ensuite le plan de test court, construit sur le modèle de la norme ISO/IEC/IEEE 29119-3 vu au cours (séance 10).
+
+Principe du cours : risque = probabilité × impact, et l’effort de test est proportionnel au risque. Le classement donne aussi l’ordre d’exécution des tests.
+
+2. Les 10 risques
+
+2.1 Matrice des risques
+
+Probabilité (P) et impact (I) sont notés de 1 à 3. La criticité vaut P × I (maximum 9). Les numéros R1 à R10 sont ceux de la liste du groupe ; le rang donne l’ordre de priorité. En cas d’égalité, on place d’abord ce qui touche à l’argent ou à la sécurité (impact), puis ce qui est le plus probable.
+
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Rang             N°            Risque                                                                  Exigences liées                            P         I         Crit.          Priorité
+  ---------------- ------------- ----------------------------------------------------------------------- ------------------------------------------ --------- --------- -------------- ----------------------------
+  1                R5            Mauvaise estimation du coût (arrondis, débordement, types numériques)   EF-TAR-01 à 09, EF-PAI-01 et 02            3         3         9              Maximale
+
+  2                R2            Délai de la passerelle dépassé (limite 5 000 ms)                        EF-PAI-04 et 06                            2         3         6              Haute
+
+  3                R10           Refus ou panne de l’opérateur (Orange Money, MTN MoMo)                  EF-PAI-05 à 07, ENF-ROB-01                 2         3         6              Haute
+
+  4                R7            Cycle de vie d’une course non respecté                                  F5, EF-CYC-01                              2         3         6              Haute
+
+  5                R9            Jeton JWT mal géré (validité, rôle)                                     EF-AUT-02 à 04, ENF-SEC-02                 2         3         6              Haute
+
+  6                R4            Inscription chauffeur non conforme                                      EF-CHF-01 à 11                             3         2         6              Haute
+
+  7                R1            Champs d’estimation non typés (texte à la place d’un nombre)            EF-TAR-08                                  2         2         4              Moyenne
+
+  8                R3            Données de course invalides                                             POST /api/courses                          2         2         4              Moyenne
+
+  9                R6            Mauvais chauffeur attribué                                              EF-ATT-01 à 04                             2         2         4              Moyenne
+
+  10               R8            Frais d’annulation non respectés                                        F6 (règles R1 à R5)                        2         2         4              Moyenne
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+2.2 Justification des notes
+
+Chaque note doit pouvoir être expliquée à l’oral. Voici l’argument retenu pour chacune.
+
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Risque                                          Probabilité                                                                        Impact
+  ----------------------------------------------- ---------------------------------------------------------------------------------- -----------------------------------------------------------------------------
+  R5 Coût                                         Le calcul enchaîne plusieurs règles (tranches, attente, nuit, arrondi, minimum).   Touche directement l’argent.
+
+  R2 Délai passerelle                             Les délais d’attente sont souvent mal gérés.                                       La course peut rester bloquée, ou être débitée sans écriture.
+
+  R10 Panne opérateur                             Un système externe tombe régulièrement.                                            Sans paiement, pas de revenu ; l’état de la course peut devenir incohérent.
+
+  R7 Cycle de vie                                 Beaucoup de transitions à contrôler.                                               Une course annulée qui démarre est incohérente et coûte de l’argent.
+
+  R9 Jeton JWT                                    L’expiration est facile à oublier.                                                 Risque d’accès non autorisé.
+
+  R4 Inscription                                  Huit champs, chacun avec des limites.                                              Un chauffeur invalide est accepté, sans perte d’argent directe.
+
+  R1 Entrées non typées                           La validation de type est souvent oubliée.                                         Erreur ou prix absurde, sans perte directe.
+
+  R3 Données de course                            Note par défaut : le risque est encore flou.                                       Note par défaut : à préciser.
+
+  R6 Mauvais chauffeur                            La condition d’éligibilité mélange quatre critères.                                Mauvais service, mais pas de perte d’argent.
+
+  R8 Frais d’annulation                           Des seuils à tester (119 s et 120 s).                                              Montants petits, sans débit automatique dans cette version.
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+2.3 Priorités déduites
+
+-   Criticité 9 (priorité maximale) : R5, le calcul du coût. Tests les plus poussés : valeurs limites, MC/DC, mutation ≥ 80 %.
+
+-   Criticité 6 (priorité haute) : R2, R10, R7, R9, R4. Tests complets avec une technique adaptée : injection de fautes pour la passerelle, transitions d’états complètes, tests de jetons, classes d’équivalence.
+
+-   Criticité 4 (priorité moyenne) : R1, R3, R6, R8. Tests ciblés : classes invalides, tables de décision.
+
+Ordre d’exécution : R5, puis R2 et R10, R7, R9, R4, et enfin les risques de criticité 4.
+
+3. Plan de test (ISO/IEC/IEEE 29119-3)
+
+3.1 Contexte et périmètre
+
+Projet. BendSkin Go est une application web de réservation et de paiement de moto-taxis à Douala (API REST, pages web, base MongoDB, passerelle Mobile Money simulée). Notre rôle est celui de l’équipe qualité : trouver les défauts, les démontrer par des tests automatisés et les documenter, sans corriger le code.
+
+Éléments testés. F1 inscription d’un chauffeur, F2 comptes et jeton JWT, F3 estimation d’une course, F4 attribution d’un chauffeur, F5 cycle de vie d’une course, F6 annulation et frais, F7 fin de course et paiement avec les pannes de la passerelle.
+
+Éléments testés ensuite, si le temps le permet. F8 notation, F9 back-office, et les exigences non fonctionnelles de performance et de sécurité (lots 7 et 8).
+
+Éléments non testés. La vraie passerelle Orange Money et MTN MoMo (simulée dans cette version), une future application mobile, l’infrastructure de production.
+
+Hypothèses et contraintes.
+
+-   Le cahier des charges fait foi : si le code le contredit, c’est un défaut.
+
+-   On ne modifie jamais src/ : nos tests sont dans tests/.
+
+3.2 Niveaux de test
+
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Niveau                                  Ce qu’on vérifie                                                                                    Outil
+  --------------------------------------- --------------------------------------------------------------------------------------------------- -----------------------------------------------------------
+  Unitaire                                Règles métier dans src/domain : tarif, distance, validation, états, annulation, commission          Vitest, test.each, vi.fn, vi.spyOn
+
+  API et intégration                      Chaque route : statuts, contenu, droits d’accès ; un parcours complet avec MongoDB                  tests/helpers/api.ts, fetch
+
+  Bout en bout                            Parcours des trois rôles dans le navigateur                                                         Playwright, vitest --coverage (v8)
+
+  Performance                             Estimation sous charge, endurance                                                                   k6
+
+  Sécurité                                Contrôle d’accès, jetons, injection de contenu                                                      Tests dédiés, ESLint, Semgrep, npm audit, OWASP ZAP
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+3.3 Technique retenue pour chaque risque
+
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Risque                                  Niveau                         Technique retenue
+  --------------------------------------- ------------------------------ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  R5 Coût                                 Unitaire, puis API             Valeurs limites (1 000 m, 180 s, 22 h, 6 h, 30 000 m), classes d’équivalence, test.each, MC/DC sur les conditions, vérification numérique (propriétés, solution manufacturée), score de mutation ≥ 80 %.
+
+  R2 Délai passerelle                     API                            Injection de fautes (mode delai, latence supérieure à 5 000 ms). Oracle : 504, course revenue à TERMINEE, aucune écriture.
+
+  R10 Panne opérateur                     API                            Injection de fautes (mode echec). Oracle : 502, course à TERMINEE, dernierPaiement = ECHEC, invariant comptable respecté.
+
+  R7 Cycle de vie                         Unitaire et API                Transitions d’états complètes, permises et interdites (409 si l’état ne convient pas, 403 si l’acteur est mauvais). Modèle TLA+ (lot 9).
+
+  R9 Jeton JWT                            API et sécurité                Jeton absent, invalide ou expiré (401), rôle incorrect (403), expiration à 2 h avec l’horloge de test X-Test-Now, analyse statique pour le secret.
+
+  R4 Inscription                          Unitaire et API                Classes d’équivalence valides et invalides par champ, valeurs limites (âge de 21 ans révolus, année de la moto), erreur 400 listant tous les champs invalides, 409 si téléphone déjà utilisé.
+
+  R1 Entrées non typées                   API                            Classes d’équivalence invalides par type : texte, null, champ absent, négatif, décimal. Oracle : 400.
+
+  R3 Données de course                    API                            Classes d’équivalence invalides sur depart et arrivee. À préciser avant d’écrire les oracles : on ne teste que les cas clairement invalides.
+
+  R6 Mauvais chauffeur                    Unitaire                       Table de décision et MC/DC sur la condition d’éligibilité (disponible, non suspendu, à 3 km au plus, note ≥ 4,0 ou moins de 10 courses). Égalité de distance : plus petit identifiant.
+
+  R8 Frais d’annulation                   Unitaire et API                Table de décision, valeurs limites (119 s et 120 s), avertissements du chauffeur et suspension à 3.
+  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+3.4 Environnement
+
+-   Node.js 22, installation par npm ci, lancement par npm run dev.
+
+-   Données de démonstration en mémoire, remises à zéro par POST /api/test/reset.
+
+-   Mode test activé (TEST_MODE=1) : horloge X-Test-Now pour les règles d’heure, passerelle simulée réglable pour les pannes, journal applicatif pour les données personnelles.
+
+-   MongoDB (Docker, installation locale ou Atlas) pour les lots 4 et 7.
+
+-   Outils : Vitest, Stryker (mutation), couverture v8, Playwright, k6, GitHub Actions.
+
+-   Un dépôt Git privé, partagé avec l’enseignant.
+
+3.5 Critères d’entrée
+
+On commence une campagne de tests quand :
+
+-   l’environnement est disponible : Node.js 22 installé et npm ci réussi ;
+
+-   npm test passe sur les exemples fournis (test de fumée) ;
+
+-   le cahier des charges est lu et le plan de test est validé par le groupe ;
+
+-   le dépôt Git est créé et chacun y a un compte.
+
+3.6 Critères de sortie
+
+On termine quand :
+
+-   100 % des exigences liées aux risques de criticité 6 ou plus sont couvertes par au moins un test ;
+
+-   le score de mutation sur src/domain est d’au moins 80 %, et chaque mutant survivant est tué ou expliqué ;
+
+-   chaque défaut trouvé a un rapport d’anomalie et un test préfixé ANO- ;
+
+-   aucun faux positif connu : chaque test a été relu contre le cahier des charges ;
+
+-   le pipeline est vert, sauf le job séparé des tests ANO- qui est autorisé à échouer ;
+
+-   le rapport final est rédigé, avec les risques restants et les limites.
+
+Adaptation par rapport au cours : le cours demande « aucune anomalie critique ouverte ». Ici, on ne corrige pas le code : on exige donc que toutes les anomalies soient documentées.
+
+3.7 Livrables
+
+-   Ce plan de test et la matrice des risques (docs/)
+
+-   Le dossier de conception des tests (docs/)
+
+-   Les tests automatisés : tests/unit, tests/api, tests/integration, tests/contrat, tests/e2e, tests/perf, tests/securite
+
+-   Le modèle TLA+ et les sorties de TLC (formel/)
+
+-   Le pipeline d’intégration continue (.github/workflows/)
+
+-   Un rapport d’anomalie par défaut trouvé
+
+-   La matrice de traçabilité (exigences, risques, tests, anomalies)
+
+-   Le rapport de test final, de dix pages au plus
+
+-   Le journal d’usage de l’IA (docs/journal-ia.md)
+
+4. Points à valider ou à compléter
+
+-   Risque manquant : le double paiement (deux demandes simultanées pour la même course, EF-PAI-03). Il est lié à l’argent et mérite une ligne dans la matrice, avec P, I et une justification.
+
+-   R2 et R10 : bien les distinguer. R2 est le délai dépassé (504), R10 est le refus ou la panne de l’opérateur (502). La vraie disponibilité des opérateurs ne se teste pas : on teste ce que fait notre application quand ils tombent.
+
+-   R3 : préciser de quelles données de course il s’agit. Le cahier ne détaille pas leurs règles de validation, donc on n’écrit des oracles que sur des cas clairement invalides.
+
+-   Cotation : les notes sont une proposition. Le groupe peut les changer, à condition de garder une raison pour chaque note.
