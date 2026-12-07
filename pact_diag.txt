@@ -1,0 +1,20 @@
+﻿
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mC:/Users/komol/Documents/MASTER II/inf 563/TP FINAL/2_Un_kit_par_groupe/bendskin-go-G02/bendskin-go[39m
+
+[90mstdout[2m | tests/contrat/contrat.test.ts
+[22m[39m[10:24:33.711] [32mINFO[39m (3808): [36m0.5.8: pact native library successfully found, and the correct version[39m
+
+
+2026-12-07T09:24:33.747255Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Received request POST /api/estimations
+2026-12-07T09:24:33.749601Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Request matched, sending response
+2026-12-07T09:24:33.766470Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+2026-12-07T09:24:33.779604Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Received request GET /api/courses/crs-123
+2026-12-07T09:24:33.779787Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Request matched, sending response
+2026-12-07T09:24:33.783611Z  WARN ThreadId(01) pact_models::pact: Note: Existing pact is an older specification version (V3), and will be upgraded
+ [32mΓ£ô[39m tests/contrat/contrat.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1904[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 10:24:31
+[2m   Duration [22m 2.72s[2m (transform 84ms, setup 0ms, collect 75ms, tests 1.90s, environment 0ms, prepare 312ms)[22m
+

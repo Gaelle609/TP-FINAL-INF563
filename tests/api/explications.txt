@@ -1,0 +1,175 @@
+Lot 4 - Tests d'API, integration et contrat
+============================================
+
+Ce que j'ai fait
+----------------
+Trois etapes (A, B, C) :
+  A. Tests d'API en processus (6 fichiers dans tests/api/)
+  B. Parcours complet contre le VRAI serveur + MongoDB (tests/integration/)
+  C. Test de contrat Pact cote consommateur mobile (tests/contrat/)
+
+Aucune modification de src/. Les tests utilisent :
+  - tests/helpers/api.ts (appels en processus, sans serveur)
+  - fetch sur http://localhost:3000 (integration)
+  - le mock server Pact (contrat)
+
+
+ETAPE A : tests d'API en processus
+----------------------------------
+Fichiers crees dans tests/api/ :
+
+auth.api.test.ts (17 tests)
+  - inscription passager : 201, 400 (nom, telephone, mot de passe), 409 (doublon)
+  - connexion : 200 {token, role, id}, 401 (mauvais mot de passe, inconnu), 400
+  - jeton JWT : 401 absent/invalide, 403 mauvais role, ANO-JWT-EXP (pas d'exp)
+  - ANO-CONF : mot de passe en clair dans le journal (ENF-CONF-01)
+
+chauffeurs.api.test.ts (15 tests)
+  - inscription : 201, 400 champ par champ, G1 (8 champs invalides), 409
+  - G2 EF-CHF-11 : etat initial (disponible, 0 course, sans note)
+  - profil public : 200, 404
+  - ANO-DN-I1 : age de 20 ans accepte (defaut ageRevolu)
+
+estimations.api.test.ts (16 tests)
+  - cas nominaux sur meridien : 800m->500, 2600m->600, symetrie
+  - ANO-TAR-04 : attente 240s -> 625 attendu, 6525 recu (defaut minutesAttente)
+  - ANO-H5 : nuit a 22h Douala -> 800 attendu, 600 recu (defaut estNuit UTC)
+  - 422 hors zone (Douala->Yaounde), 400 entrees invalides (INV-1 a INV-7)
+
+courses.api.test.ts (28 tests)
+  - creation : 201, 401, 403 (chauffeur, admin)
+  - lecture : 200 passager/admin, 404, ANO-SEC-01 (autre passager lit la course)
+  - attribution : SEL-4, ANO-ATT-01 (chauffeur nouveau attribue a 6600 km),
+    403 autre passager, 401 sans jeton
+  - transitions interdites : 409 avec l'acteur AUTORISE pour chaque action
+  - sequences : S1 (nominal jusqu'a PAYEE + notation), S4, S7, S8
+  - annulation : ANN-1, ANN-2, ANN-5, ANO-ANN-R4 (ARRIVEE 300), ANN-9, ANN-15
+
+paiement.api.test.ts (5 tests)
+  - S1 : paiement OK (PAYEE, commission 90 pour 600, debit, chauffeur dispo)
+  - S2 : refus operateur 502 + retour TERMINEE + ECHEC + aucun debit, puis repaiement
+  - S3/ANO-PAI-DELAI : delai passe -> 200 au lieu de 504, le paiement reussit
+  - ANO-PAI-DOUBLE : deux paiements simultanes -> deux 200 (pas de 409)
+
+admin.api.test.ts (13 tests)
+  - GET /api/admin/courses : 200, filtres statut/nom (casse), 400 (q>50),
+    401, 403 passager/chauffeur
+  - GET /api/admin/stats : 200, valeurs exactes de la demo (CA 600,
+    commissions 90), invariant comptable, 401, 403
+
+Resultats etape A : 97 tests, 87 passent, 10 echouent (tous des defauts reels,
+prefixes ANO- dans la mesure du possible).
+
+Les 10 echecs de l'etape A :
+  1. ANO-JWT-EXP   : jeton sans claim exp (n'expire jamais) - EF-AUT-04
+  2. ANO-CONF      : mot de passe dans le journal - ENF-CONF-01
+  3. ANO-DN-I1     : age 20 ans accepte - EF-CHF-06
+  4. ANO-SEC-01    : autre passager lit la course - ENF-SEC-01
+  5. ANO-ATT-01    : chauffeur nouveau attribue a 6600 km - EF-ATT-01
+  6. ANO-ANN-R4    : annulation ARRIVEE sans frais 300 - F6 R4
+  7. ANO-TAR-04    : attente facturee en secondes - EF-TAR-04
+  8. ANO-H5        : nuit non detectee (heure UTC) - ENF-HOR-01
+  9. ANO-PAI-DELAI : delai passerelle -> paiement reussit - EF-PAI-06
+  10. ANO-PAI-DOUBLE: double debit accepte - EF-PAI-03
+
+Faux positifs corriges pendant le travail (lecons) :
+  - commission(600) = 90 est CORRECT (floor(15%+0.5) = arrondi demi-superieur,
+    conforme au cahier : 600->90, 550->83, 525->79). Mes premiers tests
+    supposaient montant 600 avec une trace de 2080 m (montant reel 525) :
+    oracle faux, corrige avec une trace de 2600 m exacte sur le meridien.
+  - recherche admin "aicha" sans accent : le cahier exige l'insensibilite a
+    la casse, pas aux accents. Corrige avec "AICHA" (accent conserve).
+  - transitions 409 : il faut l'acteur AUTORISE, sinon on obtient 403.
+
+
+ETAPE B : parcours avec MongoDB
+--------------------------------
+Fichier : tests/integration/parcours.mongo.test.ts (13 etapes, toutes passent)
+
+Preconditions :
+  1. Docker : mongo-bendskin doit tourner (port 27017)
+  2. .env.local : MONGODB_URI=mongodb://localhost:27017, TEST_MODE=1
+  3. npm run dev (serveur sur http://localhost:3000)
+
+Commande :
+  npx vitest run --config vitest.integration.config.ts
+
+Les 13 etapes :
+  1.  inscription chauffeur (201)
+  2.  inscription passager (201)
+  3.  connexion passager (200, token)
+  4.  estimation (3250 m avec detour x1,25 ; 675 FCFA)
+  5.  creation course (201, DEMANDEE)
+  6.  attribution (200, ACCEPTEE, chauffeur de demo chf-1)
+  7.  arrivee (ARRIVEE)
+  8.  demarrage (EN_COURS)
+  9.  terminer avec trace 2600 m (TERMINEE, 600 FCFA)
+  10. paiement MTN (PAYEE, commission 90, 1 debit de 600)
+  11. notation (note 5)
+  12. profil chauffeur (commentaire visible)
+  13. relecture course (PAYEE, note 5)
+
+Point d'oracle important :
+  - l'ESTIMATION multiplie la distance par 1,25 (detour) : 2600 m -> 3250 m,
+    montant 675
+  - la DISTANCE FACTUREE en fin de course est la longueur de la trace SANS
+    detour : 2600 m -> montant 600
+  Ces deux montants sont differents, c'est normal (cahier : coefficient de
+  detour pour l'estimation seulement).
+
+Resultat : 13/13 passent. Les pieces s'assemblent avec MongoDB.
+
+
+ETAPE C : contrat Pact
+----------------------
+Fichier : tests/contrat/contrat.test.ts (2 tests, passent)
+
+Principe : le consommateur (future app mobile, consumer 'app-mobile')
+decrit ce qu'il attend du fournisseur (provider 'bendskin-api').
+On fixe les TYPES (integer, boolean, string), pas les valeurs.
+
+Deux interactions :
+  1. POST /api/estimations -> 200 : distanceM entier, montant entier
+     (multiple de 25), detail { tranches entier, minutesAttente entier,
+     nuit booleen }
+  2. GET /api/courses/:id (given "une course existe") -> 200 :
+     id string, etat string, passagerNom/chauffeurNom string,
+     depart/arrivee {lat, lon}, distanceM/montant/commission/note entiers
+
+Commande :
+  npx vitest run --config vitest.contrat.config.ts
+
+Le contrat JSON est genere dans : pacts/app-mobile-bendskin-api.json
+
+Installation : @pact-foundation/pact ajoute en devDependency
+(paquet node, pas de modification de src/). Le tarball
+pact-core-windows-x64 s'est montre corrompu deux fois ; resolu en
+nettoyant le cache npm et les dossiers partiels avant reinstallation.
+
+
+Commandes resume
+----------------
+Tests d'API (etape A) :
+  npm test
+ou :
+  npx vitest run tests/api
+
+Integration (etape B) - serveur + MongoDB obligatoires :
+  npx vitest run --config vitest.integration.config.ts
+
+Contrat (etape C) :
+  npx vitest run --config vitest.contrat.config.ts
+
+Suites separees car l'integration et le contrat ne doivent PAS tourner
+avec la suite normale (ils ont besoin du serveur ou du mock Pact).
+
+
+Bilan du lot 4
+--------------
+  97 tests d'API, 13 tests d'integration, 2 tests de contrat
+  10 defauts demontres par les tests d'API (tous listes ci-dessus)
+  5 defauts du lot 3 reconfirmes au niveau API
+  Nouveaux defauts vu de l'API : ANO-SEC-01, ANO-JWT-EXP, ANO-CONF,
+  ANO-ATT-01 (nouveau chauffeur a 6600 km), ANO-PAI-DELAI, ANO-PAI-DOUBLE
+  En tout : 344 tests dans la suite normale (unit + api),
+  305 passent, 39 echouent (tous demonstration de defauts)

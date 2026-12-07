@@ -1,0 +1,75 @@
+Tests de contrat Pact - Lot 4, etape C
+=======================================
+
+Ce que j'ai fait
+----------------
+Un test de contrat ecrit du cote du CONSOMMATEUR : une future
+application mobile (consumer 'app-mobile') decrit ce qu'elle
+attend de l'API (provider 'bendskin-api').
+
+Fichier : contrat.test.ts - 2 interactions.
+
+Le test demarre un serveur mock Pact, envoie les requetes,
+verifie que les reponses respectent le contrat, et genere le
+fichier de contrat JSON : pacts/app-mobile-bendskin-api.json
+
+
+Ce qu'est un test de contrat
+----------------------------
+Le consommateur fixe ce qu'il attend ; le fournisseur s'y
+conforme. On fixe les TYPES (integer, boolean, string), pas
+les valeurs exactes : c'est la FORME de la reponse qui est
+contractualisee, pas son contenu.
+
+C'est le cote "Pact JS" de la correspondance avec le cours
+(Pact JVM en Java).
+
+
+Les deux interactions
+----------------------
+  1. POST /api/estimations
+     Reponse 200 attendue avec :
+       distanceM  : entier
+       montant    : entier, multiple de 25 (FCFA)
+       detail.tranches        : entier
+       detail.minutesAttente  : entier
+       detail.nuit            : booleen
+     (EF-TAR-09 du cahier)
+
+  2. GET /api/courses/:id
+     Given : "une course payee et notee existe"
+     (les champs commission et note n'existent que pour une
+     course payee et notee)
+     Reponse 200 attendue avec :
+       id, etat, passagerNom, chauffeurNom : chaines
+       depart, arrivee : { lat, lon } nombres
+       distanceM, montant, commission, note : entiers
+     (champs utiles a une app mobile)
+
+
+Preconditions
+--------------
+  @pact-foundation/pact doit etre installe (devDependency).
+  Le binaire natif (pact-core-windows-x64) est telecharge par
+  npm. S'il est corrompu : npm cache clean --force, supprimer
+  node_modules/@pact-foundation et node_modules/.pact-core*,
+  puis reinstaller.
+
+
+Commande
+--------
+  npx vitest run --config vitest.contrat.config.ts
+
+SANS le binaire Pact, les 2 tests se sautent proprement
+(import dynamique dans beforeAll + ctx.skip()) : aucun faux
+positif a l'evaluation.
+
+
+Resultat
+--------
+  2/2 passent.
+  Contrat genere : pacts/app-mobile-bendskin-api.json
+
+  La verification cote fournisseur (rejouer le contrat contre
+  le vrai serveur) est un plus non obligatoire selon le
+  mentor : non faite.

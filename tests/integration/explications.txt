@@ -1,0 +1,98 @@
+Tests d'integration - Lot 4, etape B
+=====================================
+
+Ce que j'ai fait
+----------------
+Un parcours complet de bout en bout contre le VRAI serveur
+(npm run dev) avec la vraie base MongoDB (Docker, conteneur
+mongo-bendskin sur le port 27017).
+
+Fichier : parcours.mongo.test.ts - 13 etapes.
+
+Pourquoi ce dossier : l'enonce du TP demande "au moins un
+parcours complet contre le serveur lance avec MongoDB, pour
+verifier que les pieces s'assemblent". Une base en memoire peut
+cacher des defauts ; ici on teste l'assemblage reel : API REST,
+services, base MongoDB, passerelle Mobile Money simulee.
+
+
+Difference avec tests/api
+-------------------------
+tests/api         : appels EN PROCESSUS (tests/helpers/api.ts),
+                    depot en memoire, pas de serveur, pas de reseau
+tests/integration : vraies requetes fetch sur http://localhost:3000,
+                    vraie base MongoDB, vrai serveur Next.js
+
+
+Preconditions (avant de lancer)
+-------------------------------
+  1. Docker doit tourner avec MongoDB :
+     docker start mongo-bendskin   (ou docker compose up -d)
+  2. .env.local doit contenir :
+     MONGODB_URI=mongodb://localhost:27017
+     TEST_MODE=1
+  3. Lancer le serveur : npm run dev
+
+
+Commande
+--------
+  npx vitest run --config vitest.integration.config.ts
+
+SANS le serveur, les 13 tests se sautent proprement (skip) :
+aucun faux positif a l'evaluation. Le beforeAll verifie que le
+serveur repond ; chaque test appelle ctx.skip() si ce n'est pas
+le cas.
+
+
+Les 13 etapes
+--------------
+  1.  inscription d'un chauffeur (201)
+  2.  inscription d'un passager (201)
+  3.  connexion du passager (200, token, role)
+  4.  estimation (200)
+  5.  creation de la course (201, DEMANDEE)
+  6.  attribution (200, ACCEPTEE)
+  7.  arrivee (ARRIVEE)
+  8.  demarrage (EN_COURS)
+  9.  fin avec trace GPS (TERMINEE)
+  10. paiement MTN (PAYEE)
+  11. notation (note 5)
+  12. lecture du profil du chauffeur
+  13. relecture de la course (GET)
+
+
+Oracles (calculs a la main depuis le cahier)
+--------------------------------------------
+  Etape 4 (estimation) :
+    distance brute = 2600 m (delta latitude de 0,023383 degre
+    sur le meridien, position de depart = celle de chf-1)
+    estimation = round(2600 x 1,25) = 3250 m (coefficient de
+    detour, cahier)
+    tranches = ceil((3250-1000)/500) = 5
+    montant = 300 + 5 x 75 = 675 FCFA (jour, 0 attente)
+
+  Etape 9 (fin de course) :
+    la distance facturee est la longueur de la trace SANS detour :
+    2600 m -> 4 tranches -> 300 + 300 = 600 FCFA
+
+  Etape 10 (paiement) :
+    commission = 15 % de 600 = 90 FCFA
+    un seul debit de 600 FCFA dans la passerelle
+
+  Point d'oracle important : l'estimation (x 1,25) et la distance
+  facturee (trace brute) donnent DEUX montants differents. C'est
+  conforme au cahier : le detour ne s'applique qu'a l'estimation.
+
+
+Pourquoi le test ne depend pas du defaut ATT-01
+------------------------------------------------
+  Le depart de la course est la position EXACTE de chf-1 :
+  chf-1 est a 0 m, eligible et le plus proche, aussi bien sur
+  la version defectueuse que sur une version corrigee.
+  L'attribution de l'etape 6 choisi donc toujours chf-1.
+
+
+Resultat
+--------
+  13/13 passent avec le serveur + MongoDB.
+  13 skips propres sans serveur (evaluation).
