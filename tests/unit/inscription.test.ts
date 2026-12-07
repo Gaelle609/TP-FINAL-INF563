@@ -55,7 +55,7 @@ describe('nomValide - invalides', () => {
     ['Paul\uD83D\uDE00','NOM-I8 : emoji'],
     [12345,            'NOM-I9 : type number'],
     [null,             'NOM-I9 : null'],
-  ])('%s (%s)', (nom) => {
+  ])('%s (%s)', (nom, _d) => {
     expect(nomValide(nom)).toBe(false);
   });
 });
@@ -82,7 +82,7 @@ describe('telephoneValide - invalides', () => {
     ['+237A99123456',   'TEL-I7 : lettre a la place chiffre'],
     ['',                'TEL-I8 : vide'],
     [null,              'TEL-I8 : null'],
-  ])('%s (%s)', (tel) => {
+  ])('%s (%s)', (tel, _d) => {
     expect(telephoneValide(tel)).toBe(false);
   });
 });
@@ -133,7 +133,7 @@ describe('permisValide - invalides', () => {
     ['LT 1234567', 'PER-I8 : espace'],
     ['',           'PER-I9 : vide'],
     [null,         'PER-I9 : null'],
-  ])('%s (%s)', (p) => {
+  ])('%s (%s)', (p, _d) => {
     expect(permisValide(p)).toBe(false);
   });
 });
@@ -160,7 +160,7 @@ describe('plaqueValide - invalides', () => {
     ['LT-123-AB',   'PLA-I8 : tirets'],
     ['',            'PLA-I9 : vide'],
     [null,          'PLA-I9 : null'],
-  ])('%s (%s)', (p) => {
+  ])('%s (%s)', (p, _d) => {
     expect(plaqueValide(p)).toBe(false);
   });
 });

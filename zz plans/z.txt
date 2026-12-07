@@ -1,307 +1,439 @@
 ===========================================================================
-RAPPORT DETAILLE - LOT 3 : TESTS UNITAIRES, COUVERTURE ET MUTATION
+RAPPORT DETAILLE - LOT 4 : TESTS D'API, INTEGRATION ET CONTRAT
 Projet BendSkin Go - INF563
 Groupe : Gael, Daniel, Perville
+(version 2, apres revue du mentor)
 ===========================================================================
 
 
-1. OBJECTIF DU LOT 3
+1. OBJECTIF DU LOT 4
 --------------------
-Le lot 3 demande d'ecrire des tests unitaires parametres sur src/domain/,
-d'appliquer le critere MC/DC a la condition d'eligibilite (F4), de mesurer
-la couverture de branches, et d'atteindre un score de mutation Stryker >= 80 %
-sur src/domain/.
+Le lot 4 demande de tester toutes les routes de l'API (statuts, contenu
+des reponses, droits d'acces), de faire un parcours complet contre le
+vrai serveur avec MongoDB, et d'ecrire un test de contrat Pact du cote
+d'une future application mobile.
 
-Contrainte fondamentale : aucune modification de src/ n'est autorisee.
-Tous les tests sont dans tests/unit/ et n'utilisent que les fonctions
-exportees de src/domain/.
+Le lot se decoupe en trois etapes :
+  A. Tests d'API en processus avec tests/helpers/api.ts
+  B. Parcours complet avec la vraie base MongoDB
+  C. Test de contrat Pact (consommateur app-mobile)
 
-
-2. DOMAINES TESTES
-------------------
-Cinq domaines fonctionnels ont ete couverts, dans l'ordre de priorite
-etabli par la matrice des risques du lot 1 :
-
-  F3 - Estimation et tarif (risque R5, priorite maximale, criticite 9)
-       Fichier : tests/unit/tarif.test.ts
-       Fonctions testees : tarif(), tranchesKm(), minutesAttente(),
-                           arrondiSuperieur(), estNuit(), HorsZoneError
-       Source : src/domain/tarif.ts, src/domain/constantes.ts,
-                src/domain/temps.ts
-
-  F4 - Eligibilite et choix du chauffeur (risque R6, criticite 4)
-       Fichier : tests/unit/eligibilite.test.ts
-       Fonctions testees : estEligible(), choisirChauffeur(), noteMoyenne()
-       Source : src/domain/regles.ts
-
-  F1 - Validation inscription chauffeur (risque R4, criticite 6)
-       Fichier : tests/unit/inscription.test.ts
-       Fonctions testees : nomValide(), telephoneValide(), motDePasseValide(),
-                           permisValide(), plaqueValide(), validerChauffeur()
-       Source : src/domain/validation.ts, src/domain/temps.ts
-
-  F6 - Regles d'annulation (risque R8, criticite 4)
-       Fichier : tests/unit/annulation.test.ts
-       Fonctions testees : decisionAnnulation(), doitEtreSuspendu()
-       Source : src/domain/regles.ts
-
-  F5 - Transitions d'etats d'une course (risque R7, criticite 6)
-       Fichier : tests/unit/transitions.test.ts
-       Fonctions testees : transitionAutorisee()
-       Source : src/domain/regles.ts
+Contrainte fondamentale : aucune modification de src/. Les tests sont
+dans tests/api/, tests/integration/ et tests/contrat/.
 
 
-3. NOMBRE DE TESTS ET CAS DE TEST
-----------------------------------
+2. ETAPE A : TESTS D'API EN PROCESSUS
+-------------------------------------
+Outillage : tests/helpers/api.ts appelle les gestionnaires de routes
+Next.js en processus, sans serveur, avec le depot en memoire. Chaque
+test remet les donnees a zero (reinitialiser dans beforeEach).
 
-  tarif.test.ts          62 tests
-    - 12 cas de distance (D-1 a D-12) : tranches et montant, jour
-    - 9  cas d'attente (A-1 a A-9) : minutes facturees et montant
-    - 13 cas d'heure et fuseau (H-1 a H-13) : nuit/jour selon Douala
-    - 6  cas de majoration nuit et arrondi (N-1 a N-6)
-    - 2  cas hors zone (30000m accepte, 30001m refuse)
-    - 6  cas tranchesKm unitaires
-    - 5  cas minutesAttente unitaires
-    - 5  cas arrondiSuperieur unitaires
-    - 4  cas estNuit unitaires
+Les six choses verifiees par test (grille de la seance 12) :
+  1. le statut HTTP exact (pas seulement "pas 500")
+  2. le corps de la reponse (champs, types, valeurs)
+  3. les en-tetes utiles (Content-Type)
+  4. les effets de bord (GET apres POST)
+  5. les erreurs et autorisations (400, 401, 403, 404, 409)
+  6. la forme de la reponse promise (contrat)
 
-  eligibilite.test.ts    26 tests
-    - 7  regles de la table de decision (ELI-1 a ELI-7)
-    - 3  limites sur la distance (ELI-L1, ELI-L2, ELI-L3)
-    - 2  limites sur la note (ELI-L4, ELI-L5)
-    - 2  limites sur le nombre de courses (ELI-L6, ELI-L7)
-    - 6  cas MC/DC (base + C1 + C2 + C3 + C4-C5 + C5 seul)
-    - 3  cas noteMoyenne (vide, une note, moyenne 4.0)
-    - 3  cas choisirChauffeur (plus proche, egalite, aucun eligible)
+Fichiers crees et comptage exact (verifie par Vitest) :
 
-  inscription.test.ts    83 tests
-    - 5  cas nom valides (NOM-V1 a NOM-V5-V6)
-    - 11 cas nom invalides (NOM-I1 a NOM-I10)
-    - 2  cas telephone valides (TEL-V1, TEL-V2)
-    - 10 cas telephone invalides (TEL-I1 a TEL-I10)
-    - 6  cas mot de passe (MDP-V1, MDP-V2, MDP-I1, MDP-I2, MDP-I3 x2)
-    - 3  cas permis valides (PER-V1, PER-V2 x2)
-    - 10 cas permis invalides (PER-I1 a PER-I9)
-    - 2  cas plaque valides (PLA-V1, PLA-V2)
-    - 9  cas plaque invalides (PLA-I1 a PLA-I9)
-    - 10 cas date de naissance (DN-V1 a DN-V4, DN-I1 a DN-I5, DN-F1, DN-F2)
-    - 10 cas annee moto (MOTO-V1 a MOTO-V3, MOTO-I1 a MOTO-I5, MOTO-F1a/b, MOTO-F2a/b)
-    - 1  cas G1 : tous les champs invalides a la fois
-    - 2  cas performance ENF-PERF-04 (1 million de caracteres < 50 ms)
+  auth.api.test.ts (18 tests : 15 passent, 3 echouent)
+    POST /api/auth/inscription : 201, 400 (nom, telephone, mot de
+      passe), 409 (telephone deja utilise par passager et chauffeur)
+    POST /api/auth/connexion : 200 {token, role, id}, 401 (mauvais mot
+      de passe, telephone inconnu), 400 (champs absents)
+    Jeton JWT (risque R9) : 401 absent/invalide, 403 mauvais role,
+      ANO-JWT-EXP : absence de claim exp (EF-AUT-04), verifie par
+      l'instant d'emission + 7200 s (tolerance 5 s, sans supposer
+      l'existence d'un claim iat), ANO-JWT-SECRET : un jeton forge
+      signe avec le secret 'bendskin' du code doit etre refuse (401)
+    ANO-CONF : mot de passe en clair dans le journal (ENF-CONF-01)
 
-  annulation.test.ts     15 tests
-    - 6  cas passager (R1, R2 x2, R3 x2 avec limites 119s et 120s)
-    - 2  cas passager ARRIVEE (R4 : 0s et 600s)
-    - 2  cas chauffeur (R5 : ACCEPTEE et ARRIVEE)
-    - 5  cas doitEtreSuspendu (0, 1, 2, 3, 4 avertissements)
+  chauffeurs.api.test.ts (15 tests : 14 passent, 1 echoue)
+    POST /api/chauffeurs : 201, 400 champ par champ, G1 tous champs
+      invalides, 409 telephone en double
+    G2 EF-CHF-11 : etat initial du chauffeur cree
+    GET /api/chauffeurs/:id : 200 public, 404 inexistant
+    ANO-DN-I1 : age de 20 ans accepte (defaut ageRevolu, EF-CHF-06)
 
-  transitions.test.ts    60 tests
-    - 8  transitions permises explicites
-    - 48 transitions interdites (8 etats x 6 actions, moins les permises)
-    - 7  transitions etats finaux ANNULEE (6 actions)
-    - 6  transitions etats finaux PAYEE (6 actions)
+  estimations.api.test.ts (16 tests : 14 passent, 2 echouent)
+    Cas nominaux sur un meridien : 800 m -> 500 FCFA,
+      2600 m -> 600 FCFA, 0 m -> 500, symetrie, corps complet
+    ANO-TAR-04 : attente 240 s -> 625 attendu, 6525 recu (EF-TAR-04)
+    ANO-H5 : nuit a 22 h Douala -> 800 attendu, 600 recu (ENF-HOR-01)
+    422 hors zone, 400 coordonnees et attente invalides (INV-1 a
+      INV-7), 200 accessible sans jeton
 
-  estimation.api.test.ts  2 tests (fournis avec le projet, non ecrits par nous)
+  courses.api.test.ts (35 tests : 32 passent, 3 echouent)
+    POST /api/courses : 201, 401, 403 (chauffeur, admin)
+    R3 : depart texte / absent, arrivee null -> 400 (risque R3)
+    GET /api/courses/:id : 200 passager/admin, 404, ANO-SEC-01
+      (autre passager lit la course, ENF-SEC-01)
+    Attribution : SEL-4, ANO-ATT-01 (chauffeur nouveau attribue a
+      environ 1175 km, EF-ATT-01), 403 autre passager, 401 sans jeton
+    Transitions interdites : 409 avec l'acteur AUTORISE
+    Sequences : S1 nominal (commission 90 pour 600), S4, S7, S8
+    Annulation : ANN-1, ANN-2, ANN-5, ANO-ANN-R4 (ARRIVEE -> 300),
+      ANN-9, ANN-15, GAR-2 (operateur invalide -> 400)
+    GAR-1 : trace de 0 ou 1 point -> 4xx, course reste EN_COURS
+    ANN-11 : trois annulations du meme chauffeur -> suspendu
+      (redevient disponible apres les 2 premieres, plus apres la 3e)
+    403 : chauffeur non assigne sur arriver, demarrer, terminer
 
-  TOTAL : 248 tests
+  paiement.api.test.ts (6 tests : 4 passent, 2 echouent)
+    S1 : paiement OK (PAYEE, commission 90 pour 600, debit,
+      chauffeur redevient disponible)
+    S1b : cas limite d'arrondi du cahier : trace 2080 m -> montant
+      525 -> commission 79 (15 % de 525 = 78,75, demi arrondi au
+      superieur). Ce test DEMONTRE que la commission est correcte.
+    S2 : refus operateur 502 + retour TERMINEE + ECHEC + aucun
+      debit, puis repaiement possible
+    S3 ANO-PAI-DELAI : mode 'delai' (la passerelle attend
+      timeout x 2, depasse donc toujours) -> 200 au lieu de 504,
+      le paiement reussit malgre le timeout (EF-PAI-06)
+    ANO-PAI-DOUBLE : deux paiements simultanes -> deux 200, aucun
+      409 (EF-PAI-03, passage a PAIEMENT_EN_COURS non atomique)
+
+  admin.api.test.ts (13 tests : 13 passent)
+    GET /api/admin/courses : 200, filtre statut, filtre nom
+      (insensible a la casse, accents conserves), 400 q > 50,
+      401, 403 passager et chauffeur
+    GET /api/admin/stats : 200, valeurs exactes de la demo, invariant
+      comptable revenusNets + commissions = CA, 401, 403
+
+  estimation.api.test.ts (2 tests, fourni avec le projet)
+
+  TOTAL etape A : 105 tests (103 ecrits par nous + 2 fournis),
+  94 passent, 11 echouent (defauts).
 
 
-4. ORACLES ET TOLERANCES
+3. ETAPE B : PARCOURS COMPLET AVEC MONGODB
+------------------------------------------
+Fichier : tests/integration/parcours.mongo.test.ts (13 etapes)
+Commande : npx vitest run --config vitest.integration.config.ts
+
+Preconditions :
+  1. MongoDB par Docker (conteneur mongo-bendskin, port 27017)
+  2. .env.local : MONGODB_URI=mongodb://localhost:27017, TEST_MODE=1
+  3. npm run dev (vrai serveur sur http://localhost:3000)
+
+Les tests appellent le VRAI serveur avec fetch. Le but est de verifier
+que les pieces s'assemblent : API, services, vraie base, passerelle.
+
+Les 13 etapes (toutes passees) :
+   1.  inscription d'un chauffeur (201)
+   2.  inscription d'un passager (201)
+   3.  connexion du passager (200, token, role)
+   4.  estimation (200 : 3250 m avec detour x1,25, 675 FCFA)
+   5.  creation de la course (201, DEMANDEE)
+   6.  attribution (200, ACCEPTEE, chauffeur de demo chf-1)
+   7.  arrivee (ARRIVEE)
+   8.  demarrage (EN_COURS)
+   9.  fin avec trace GPS de 2600 m (TERMINEE, 600 FCFA)
+  10.  paiement MTN (PAYEE, commission 90, un debit de 600)
+  11.  notation (note 5)
+  12.  lecture du profil du chauffeur (commentaire visible)
+  13.  relecture de la course (PAYEE, note 5)
+
+Points d'oracle :
+  - l'ESTIMATION multiplie la distance par 1,25 (detour) : 2600 m
+    bruts -> 3250 m estimes -> 675 FCFA
+  - la DISTANCE FACTUREE en fin de course est la longueur de la
+    trace SANS detour : 2600 m -> 600 FCFA
+  - l'attribution de l'etape 6 ne depend PAS du defaut ATT-01 : le
+    depart est la position exacte de chf-1, qui est eligible et le
+    plus proche sur une version corrigee comme sur la version
+    defautueuse (verifie : chf-1 a 0 m, chf-3 a environ 7,5 km).
+
+Resultat : 13/13 avec le serveur. Sans serveur : 13 skips propres.
+
+
+4. ETAPE C : CONTRAT PACT
 --------------------------
-Quatre familles d'oracle ont ete utilisees (definies dans le lot 2) :
+Fichier : tests/contrat/contrat.test.ts (2 tests)
+Commande : npx vitest run --config vitest.contrat.config.ts
 
-  Famille A : statuts HTTP, etats, booleens, identifiants
-    Oracle : valeur exacte ecrite dans le cahier des charges
-    Tolerance : 0 (egalite stricte)
-    Utilise pour : transitions, eligibilite, validation
+Principe : le consommateur (future app mobile, consumer 'app-mobile')
+decrit ce qu'il attend du fournisseur (provider 'bendskin-api').
+On fixe les TYPES (integer, boolean, string), pas les valeurs.
 
-  Famille B : montants FCFA, tranches, minutes
-    Oracle : calcul refait a la main depuis les formules du cahier
-             JAMAIS tire du code de l'application
-    Tolerance : 0 FCFA
-    Justification : le FCFA n'a pas de sous-unite ; meme 1 FCFA de
-    tolerance laisserait passer une erreur de palier (600 au lieu de 625)
-    Utilise pour : tarif, annulation
+Deux interactions :
+  1. POST /api/estimations -> 200 : distanceM entier, montant entier
+     (multiple de 25), detail { tranches entier, minutesAttente
+     entier, nuit booleen }
+  2. GET /api/courses/:id, given "une course payee et notee existe"
+     (les champs commission et note n'existent que pour une course
+     payee et notee) -> 200 : id string, etat string, noms string,
+     depart/arrivee {lat, lon}, distanceM/montant/commission/note
+     entiers
 
-  Famille D : dates, heures, fuseau
-    Oracle : calcul a la main en heure de Douala (UTC+1)
-    Tolerance : 0 (egalite stricte)
-    Utilise pour : date de naissance, annee moto, heure nuit/jour
+Le contrat JSON genere : pacts/app-mobile-bendskin-api.json
 
-  Famille C (prevue pour lot 5) :
-    Oracle : solutions manufacturees (meridien, equateur)
-    Tolerance : 10^-9 relatif
-    Utilise pour : distance haversine brute
+Outillage : @pact-foundation/pact ajoute en devDependency (paquet
+npm, pas de modification de src/).
 
 
-5. OUTILS UTILISES
+5. PROTECTION CONTRE LES FAUX POSITIFS A L'EVALUATION
+-------------------------------------------------------
+L'enonce dit que l'evaluation lance les tests Vitest du dossier
+tests/ sur la version corrigee. Les tests d'integration (serveur +
+MongoDB) et de contrat (binaire natif Pact) echoueraient sans leur
+environnement, ce qui compte comme faux positif (-0,5 point chacun).
+
+Solution retenue : chaque suite detecte elle-meme son environnement
+dans beforeAll et saute proprement (ctx.skip) s'il manque :
+
+  - parcours.mongo.test.ts : ping POST /api/estimations sur
+    localhost:3000 ; si le serveur ne repond pas, beforeAll appelle
+    ctx.skip() -> les 13 tests sont "skipped", pas "failed"
+  - contrat.test.ts : import dynamique de @pact-foundation/pact ;
+    si le paquet ou son binaire manque, ctx.skip()
+
+Verifie en pratique :
+  - serveur arrete  -> 13 skipped, exit code 1 mais 0 failed
+  - serveur actif   -> 13 passed
+  - pact installe   -> 2 passed
+
+Les tentatives precedentes (variable RUN_INTEGRATION dans la config,
+setupFiles, globalSetup) ont echoue : l'environment d'un worker Vitest
+ne voit pas les variables definies apres son lancement. La detection
+dans beforeAll est le seul mecanisme fiable.
+
+La config principale (vitest.config.ts) n'inclut de toute facon que
+tests/unit et tests/api : npm test ne lance ni l'integration ni le
+contrat.
+
+
+6. ORACLES ET TOLERANCES
+--------------------------
+  Famille A : statuts HTTP, etats, booleens
+    Oracle : valeur exacte du cahier. Tolerance 0.
+
+  Famille B : montants FCFA, distances
+    Oracle : calcul a la main depuis le cahier, avec des traces de
+    longueur exacte fabriquees sur un meridien :
+      2600 m = delta latitude de 0,023383 degres -> montant 600
+      2080 m = delta latitude de 0,018705 degres -> montant 525
+    Tolerance : 0 FCFA.
+
+  Famille D : heures, fuseau
+    Oracle : heure de Douala (UTC+1), horloge pilotee par X-Test-Now.
+    Tolerance 0.
+
+Horloge de reference : D0 = 2026-11-23T12:00:00Z (13 h a Douala, jour).
+
+
+7. OUTILS UTILISES
 -------------------
-  Vitest v3.2.7
-    Framework de test TypeScript pour Node.js.
-    Commande : npm test
-    Fournit : test(), test.each(), describe(), expect(), beforeEach()
-    Avantage : execution en processus, pas de serveur necessaire,
-               alias @/ pour importer depuis src/
+  Vitest v3.2.7 - trois configs distinctes :
+    vitest.config.ts             : tests/unit + tests/api (npm test)
+    vitest.integration.config.ts : tests/integration (vrai serveur)
+    vitest.contrat.config.ts    : tests/contrat (mock Pact)
 
-  @vitest/coverage-v8
-    Plugin de couverture de code base sur le moteur V8 de Node.js.
-    Commande : npm run test:couverture
-    Genere : tableau texte dans le terminal + rapport HTML dans coverage/
-    Mesure : Statements, Branches, Functions, Lines par fichier
+  tests/helpers/api.ts - client d'API en processus fourni avec le projet
 
-  Stryker v9.6.1 avec @stryker-mutator/vitest-runner
-    Outil de test de mutation.
-    Commande : npm run test:mutation
-    Principe : modifie le code source (mutants), relance les tests,
-               mesure combien de mutants sont detectes (tues)
-    Perimetre configure : src/domain/**/*.ts (406 mutants trouves)
-    Seuils configures : high=85%, low=70%, break=null
+  fetch (Node 22) - client HTTP pour l'etape B contre localhost:3000
 
-  X-Test-Now (entete HTTP)
-    Mecanisme fourni par l'application pour controler l'horloge.
-    Utilise dans les tests de fuseau horaire pour simuler des heures
-    precises a Douala sans dependre de l'heure reelle du systeme.
+  @pact-foundation/pact - test de contrat, mock server integre
+
+  Docker Desktop - conteneur mongo:7.0 (mongo-bendskin) sur le port 27017
+
+  X-Test-Now - en-tete horloge de test (delais d'annulation, annee moto)
+
+  jose (deja dans le projet) - pour forger le jeton piege du test
+  ANO-JWT-SECRET
 
 
-6. PROBLEME RENCONTRE N°1 : COUVERTURE IMPOSSIBLE A AFFICHER
--------------------------------------------------------------
-Symptome :
-  La commande npm run test:couverture s'execute mais n'affiche pas
-  le tableau de pourcentages et ne cree pas le dossier coverage/.
+8. DEFAUTS DETECTES PAR LES TESTS D'API (11 echecs)
+----------------------------------------------------
 
-Cause :
-  Vitest v3 n'imprime pas le rapport de couverture (texte ou HTML)
-  quand des tests echouent. Il s'arrete apres avoir affiche les
-  details des echecs, sans aller jusqu'a la generation du rapport.
+NOUVEAUX DEFAUTS (6) - non vus au lot 3 :
 
-Pourquoi des tests echouent :
-  Nos 29 tests ANO- echouent intentionnellement parce qu'ils
-  revelennt des defauts reels de l'application. Conformement a la
-  regle du TP ("un test qui revele un defaut echoue : gardez-le
-  tel quel"), on ne peut pas les desactiver.
+  1. ANO-JWT-EXP - EF-AUT-04 - src/infra/auth.ts
+     Le jeton emis n'a AUCUN claim exp : il n'expire jamais.
+     Le cahier exige une validite de 2 heures.
+     Test : instant d'emission note, exp attendu a instant + 7200 s
+     (+/- 5 s). Le payload decode n'a pas de exp.
 
-Consequence :
-  Le rapport HTML coverage/index.html n'est pas genere sur cette
-  version defectueuse. Il sera visible sur la version corrigee
-  que l'enseignant utilisera pour l'evaluation automatique.
+  2. ANO-JWT-SECRET - ENF-SEC-02 - src/infra/auth.ts
+     Le secret de signature est code en dur ('bendskin') au lieu de
+     venir de JWT_SECRET.
+     Test : un jeton forge signe avec 'bendskin' (sub d'un passager
+     de demo, role passager, exp 2h) est ACCEPTE par l'API (201) au
+     lieu d'etre refuse (401). Sur une version corrigee (secret =
+     JWT_SECRET de l'environnement), ce jeton sera refuse.
 
-Ce qu'on sait qualitativement :
-  Nos tests appellent toutes les fonctions de src/domain/ (tarif,
-  regles, validation, geo, temps, constantes). La couverture de
-  branches est elevee car on teste systematiquement les deux cotes
-  de chaque condition (valeurs limites, table de decision, MC/DC).
+  3. ANO-CONF - ENF-CONF-01 - src/services/services.ts (connecter)
+     Le mot de passe en clair est journalise :
+     journaliser('connexion', { id, telephone, motDePasse }).
+     Loi 2024/017. Verifie via GET /api/test/journal.
 
+  4. ANO-SEC-01 - ENF-SEC-01 - src/services/services.ts (lireCourse)
+     Un autre passager connecte peut lire la course d'un autre
+     (200 au lieu de 403) : lireCourse ne verifie pas le
+     proprietaire (EF-CYC-02).
 
-7. PROBLEME RENCONTRE N°2 : MUTATION IMPOSSIBLE
-------------------------------------------------
-Symptome :
-  La commande npm run test:mutation echoue avec :
-  "ConfigError: There were failed tests in the initial test run."
+  5. ANO-PAI-DELAI - EF-PAI-06 - src/services/services.ts (payer)
+     Passerelle en mode 'delai' : le paiement REUSSIT (200) au lieu
+     de renvoyer 504. Le catch du DelaiDepasseError ne renvoie pas
+     504 et laisse le code continuer : la course passe a PAYEE et
+     les ecritures sont enregistrees alors que l'operateur n'a
+     pas confirme le debit.
 
-Cause directe :
-  Stryker fait d'abord un "dry run" : il execute tous les tests
-  sur le code original pour etablir une ligne de base. Si un test
-  echoue deja sur le code original, Stryker ne peut pas savoir si
-  c'est son mutant ou le defaut existant qui cause l'echec. Il
-  refuse donc de continuer.
+  6. ANO-PAI-DOUBLE - EF-PAI-03 - src/services/services.ts (payer)
+     Deux paiements simultanes : les deux aboutissent (200, 200)
+     au lieu d'un seul (200, 409). Le passage TERMINEE ->
+     PAIEMENT_EN_COURS se fait par majCourse sans condition
+     d'etat : pas atomique, le passager peut etre debite deux fois.
 
-Cause racine :
-  Meme raison que pour la couverture : nos 29 tests ANO- echouent
-  sur cette version defectueuse.
+RECONFIRMES DU LOT 3 (5) :
 
-Lien de causalite :
-  Defauts dans src/ -> tests ANO- echouent -> couverture non generee
-                                           -> mutation bloquee
+  7. ANO-DN-I1 - EF-CHF-06 - ageRevolu
+     Ne le 24/11/2005 accepte le 23/11/2026 (pas encore 21 ans).
 
-Solution identifiee (non appliquee, car elle necessite de creer
-un fichier de config Stryker separe qui exclut les tests ANO-) :
-  Creer un fichier stryker.ano-free.config.mjs qui pointe vers
-  une config Vitest filtrant les tests prefixes ANO-.
-  Cela permettrait a Stryker de tourner sur les tests qui passent
-  et de mesurer leur qualite independamment des defauts.
+  8. ANO-ATT-01 - EF-ATT-01 - estEligible
+     Condition mal parenthesee : un chauffeur nouveau (chf-3,
+     position Douala) est attribue pour un depart a (0, 0), soit
+     environ 1175 km (4 degres de latitude ~ 450 km, 9,8 degres de
+     longitude ~ 1080 km). L'attribution reussit (200) au lieu de
+     409. C'est le meme defaut que le lot 3 (ELI-3, ELI-L2, T4),
+     confirme au niveau API.
 
-Ce qu'on sait qualitativement :
-  Stryker a trouve 406 mutants sur 7 fichiers de src/domain/.
-  Nos tests couvrent les conditions cles (tranchesKm, minutesAttente,
-  arrondiSuperieur, transitionAutorisee, estEligible, decisionAnnulation,
-  validerChauffeur) avec des valeurs limites precises. Le score de
-  mutation attendu sur une version corrigee est eleve car :
-  - chaque limite est testee des deux cotes (199 vs 200, 119 vs 120)
-  - les conditions MC/DC basculent le resultat une par une
-  - les exemples du cahier des charges sont verifies exactement
+  9. ANO-ANN-R4 - F6 regle R4 - decisionAnnulation
+     Annulation passager en ARRIVEE : 0 ou 200 FCFA au lieu de 300.
 
+  10. ANO-TAR-04 - EF-TAR-04 - minutesAttente
+      Attente 240 s : 6525 FCFA au lieu de 625 (secondes/minutes
+      melanges).
 
-8. DEFAUTS DETECTES PAR LES TESTS
------------------------------------
-Les 29 tests en echec revelent 5 defauts dans src/domain/ :
-
-  DEFAUT 1 : minutesAttente() - EF-TAR-04
-  Fichier : src/domain/tarif.ts
-  Code actuel : attenteSec - ATTENTE_GRATUITE_S / 60
-                = attenteSec - 180/60 = attenteSec - 3
-  Code correct : (attenteSec - ATTENTE_GRATUITE_S) / 60
-                = (attenteSec - 180) / 60
-  Impact : pour 180s, le code retourne 177 au lieu de 0.
-           Le montant devient 5025 FCFA au lieu de 600 FCFA.
-  Tests en echec : A-3 a A-9 (7 tests) + minutesAttente x4
-
-  DEFAUT 2 : estNuit() / heureLocale() - ENF-HOR-01
-  Fichier : src/domain/temps.ts
-  Code actuel : d.getHours() -> retourne l'heure UTC du serveur
-  Code correct : extraire l'heure via enDouala(d).heure
-  Impact : 22h00 a Douala = 21h00 UTC. Le code ne detecte pas
-           la nuit quand le serveur est en UTC.
-  Tests en echec : H-3, H-5, H-7, H-9 + estNuit x2 + N-1,N-3,N-4,N-5,N-6
-
-  DEFAUT 3 : estEligible() - EF-ATT-01
-  Fichier : src/domain/regles.ts
-  Code actuel : c.disponible && !c.suspendu && proche && bienNote || nouveau
-                s'evalue comme (c.disponible && !c.suspendu && proche && bienNote) || nouveau
-  Code correct : c.disponible && !c.suspendu && proche && (bienNote || nouveau)
-  Impact : un chauffeur nouveau (< 10 courses) est declare eligible
-           meme s'il est suspendu ou a plus de 3 km du depart.
-  Tests en echec : ELI-3, ELI-L2, MC/DC C3 (3 tests)
-
-  DEFAUT 4 : ageRevolu() - EF-CHF-06
-  Fichier : src/domain/temps.ts
-  Code actuel : auj.annee - naissance.annee
-                (soustraction des annees sans verifier si l'anniversaire
-                est passe dans l'annee courante)
-  Code correct : soustraire 1 si le mois/jour de l'anniversaire
-                est encore dans le futur dans l'annee courante
-  Impact : une personne nee le 24/11/2005 est acceptee le 23/11/2026
-           alors qu'elle n'a pas encore 21 ans (exemple du cahier).
-  Tests en echec : ANO-DN-I1, ANO-DN-F2 (2 tests)
-
-  DEFAUT 5 : decisionAnnulation() etat ARRIVEE - F6 regle R4
-  Fichier : src/domain/regles.ts
-  Code actuel : ne gere pas l'etat ARRIVEE separement pour le passager.
-                Retourne 0 (si delai < 120s) ou 200 FCFA (si >= 120s).
-  Code correct : pour le passager en etat ARRIVEE, retourner 300 FCFA
-                 quel que soit le delai (regle R4 du cahier).
-  Tests en echec : ANO-ANN-R4 x2 (2 tests)
+  11. ANO-H5 - ENF-HOR-01 - heureLocale
+      22 h a Douala (21 h UTC) : tarif jour au lieu de nuit
+      (600 au lieu de 800 FCFA).
 
 
-9. RESUME CHIFFRE
-------------------
-  Fichiers de tests crees          : 5
-  Tests ecrits                     : 246 (+ 2 fournis = 248 total)
-  Tests qui passent                : 219
-  Tests qui echouent               : 29  (tous intentionnels : defauts)
-  Defauts distincts detectes       : 5
-  Couverture HTML generee          : NON (bloquee par les echecs)
-  Score de mutation obtenu         : NON MESURE (bloque par les echecs)
-  Score de mutation attendu        : > 80 % sur version corrigee
+9. FAUX POSITIFS ELIMINES PENDANT LE TRAVAIL
+--------------------------------------------
+Trois oracles faux ont ete detectes et corriges :
+
+  1. Commission (le plus important)
+     Mes premiers tests attendaient commission(600) = 90 avec une
+     trace de 2080 m : montant reel 525, commission 79 - ce qui est
+     CORRECT (floor(15 % + 0,5) = arrondi demi-superieur du cahier).
+     Corrige avec une trace de 2600 m (montant 600, commission 90).
+     Le cas 2080 m est maintenant garde comme VRAI test (S1b) :
+     c'est le cas limite d'arrondi du cahier (78,75 -> 79).
+
+  2. Recherche admin "aicha" sans accent
+     Le cahier exige l'insensibilite a la casse, pas aux accents.
+     Corrige avec "AICHA" (accent conserve).
+
+  3. Transitions 409 et acteur
+     Un test de transition 409 doit utiliser l'acteur AUTORISE,
+     sinon le refus vient des droits (403) et non de l'etat.
+
+  Lecon : un test qui echoue n'est pas automatiquement un defaut.
+  Avant de prefixer ANO-, on verifie l'oracle contre le cahier et
+  on recalcule la valeur attendue a la main.
 
 
-10. CONCLUSION
+10. PROBLEMES RENCONTRES ET SOLUTIONS
+--------------------------------------
+
+  Probleme 1 : installation de @pact-foundation/pact
+  Tarball pact-core-windows-x64 corrompu deux fois. Solution :
+  npm cache clean --force, suppression des dossiers partiels,
+  reinstallation complete.
+
+  Probleme 2 : GET avec un corps (etape 13)
+  Le jeton avait ete passe en position du corps. Solution :
+  req('GET', url, undefined, jeton).
+
+  Probleme 3 : estimation et detour
+  Premier oracle faux (2600 m / 600) : l'estimation applique le
+  coefficient 1,25. Oracle corrige : 3250 m / 675 FCFA.
+
+  Probleme 4 : horloge et expiration JWT
+  X-Test-Now pilote le serveur mais pas la verification
+  cryptographique du JWT (jose utilise l'heure reelle). Premiere
+  methode (exp - iat = 7200) fragile : une version correcte peut
+  omettre iat. Methode retenue : instant avant connexion, exp
+  attendu a instant + 7200 s (+/- 5 s).
+
+  Probleme 5 : activer les tests conditionnels
+  Les variables d'environnement definies dans la config, le
+  setupFiles ou le globalSetup n'atteignent pas le worker au moment
+  de l'evaluation de describe.skipIf. Solution finale : detection
+  de l'environnement dans beforeAll avec ctx.skip().
+
+
+11. RESUME CHIFFRE
+-------------------
+  Fichiers crees etape A      : 6 (tests/api/) + 1 exemple fourni
+  Fichiers crees etape B     : 1 (tests/integration/)
+  Fichiers crees etape C     : 1 (tests/contrat/)
+  Configs Vitest             : 2 nouvelles (integration, contrat)
+
+  Tests d'API (etape A)      : 105 (103 a nous + 2 fournis)
+    passent                  : 94
+    echouent (defauts)       : 11
+  Tests d'integration        : 13 (13 passent avec serveur,
+                                  13 skips sans serveur)
+  Tests de contrat           : 2 (2 passent)
+
+  Defauts demontres par l'etape A : 11
+    nouveaux (non vus lot 3)      : 6 (JWT-EXP, JWT-SECRET, CONF,
+                                      SEC-01, PAI-DELAI, PAI-DOUBLE)
+    reconfirms du lot 3           : 5 (DN-I1, ATT-01, ANN-R4,
+                                      TAR-04, H5)
+
+  Faux positifs elimines     : 3
+
+  Suite normale (npm test)  : 352 tests (249 unit + 103 api)
+    passent                  : 312
+    echouent (defauts 3+4)  : 40 (29 lot 3 + 11 lot 4)
+
+  Contrat Pact genere        : pacts/app-mobile-bendskin-api.json
+
+
+12. COMMANDES
+-------------
+  Suite normale (unit + api) :
+    npm test
+
+  Tests d'API seuls :
+    npx vitest run tests/api
+
+  Integration (prevoir serveur + MongoDB) :
+    npx vitest run --config vitest.integration.config.ts
+    (sans serveur : les tests se sautent proprement)
+
+  Contrat Pact :
+    npx vitest run --config vitest.contrat.config.ts
+    (sans binaire Pact : les tests se sautent proprement)
+
+  Couverture (sans tests en echec, cf. lot 3) :
+    npx vitest run --config vitest.coverage.config.ts --coverage
+
+  Mutation (sans tests en echec, cf. lot 3) :
+    npx stryker run stryker.no-ano.config.mjs
+
+
+13. CONCLUSION
 --------------
-Le lot 3 est fonctionnellement complet : les 5 domaines prioritaires
-sont testes, les oracles sont issus du cahier des charges et non du code,
-la methode MC/DC est appliquee a F4, les valeurs limites couvrent les deux
-cotes de chaque frontiere.
+L'etape A couvre toutes les routes du cahier avec la grille complete.
+L'etape B prouve que l'application s'assemble de bout en bout avec
+MongoDB, de l'inscription a la note. L'etape C fixe le contrat d'une
+future app mobile.
 
-Les deux metriques quantitatives (couverture et mutation) ne peuvent pas
-etre produites sur cette version defectueuse de l'application sans violer
-la regle du TP (ne pas desactiver les tests ANO-). Elles seront mesurees
-par l'enseignant sur la version corrigee lors de l'evaluation automatique.
+Six defauts nouveaux sont demontres au niveau API, dont trois graves
+pour l'argent (double debit, paiement reussi apres timeout) et la
+securite (jeton sans expiration, secret en dur, mot de passe
+journalise, lecture des courses d'autrui).
+
+Les tests d'integration et de contrat se sautent proprement sans
+leur environnement : aucun faux positif a l'evaluation.
+
+L'episode de la commission reste la lecon principale : on verifie
+toujours l'oracle a la main avant de crier au defaut - et le cas
+limite decouvert en route (525 -> 79) est devenu un vrai test.

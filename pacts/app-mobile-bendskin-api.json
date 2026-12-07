@@ -1,0 +1,349 @@
+{
+  "consumer": {
+    "name": "app-mobile"
+  },
+  "interactions": [
+    {
+      "description": "une demande d'estimation de course",
+      "providerStates": [
+        {
+          "name": "aucune precondition"
+        }
+      ],
+      "request": {
+        "body": {
+          "arrivee": {
+            "lat": 4.0612,
+            "lon": 9.7861
+          },
+          "depart": {
+            "lat": 4.0511,
+            "lon": 9.7679
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "method": "POST",
+        "path": "/api/estimations"
+      },
+      "response": {
+        "body": {
+          "detail": {
+            "minutesAttente": 0,
+            "nuit": false,
+            "tranches": 4
+          },
+          "distanceM": 2600,
+          "montant": 600
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "content-type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.detail.minutesAttente": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.detail.nuit": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.detail.tranches": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.distanceM": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.montant": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "une demande de lecture de course",
+      "providerStates": [
+        {
+          "name": "une course existe"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/courses/crs-123"
+      },
+      "response": {
+        "body": {
+          "arrivee": {
+            "lat": 4.0612,
+            "lon": 9.7861
+          },
+          "chauffeurNom": "Paul Ngo",
+          "commission": 90,
+          "depart": {
+            "lat": 4.0511,
+            "lon": 9.7679
+          },
+          "distanceM": 2600,
+          "etat": "PAYEE",
+          "id": "crs-123",
+          "montant": 600,
+          "note": 5,
+          "passagerNom": "Aicha Mbarga"
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "content-type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.arrivee": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.chauffeurNom": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.commission": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.depart": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.distanceM": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.etat": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.montant": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.note": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.passagerNom": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "une demande de lecture de course",
+      "providerStates": [
+        {
+          "name": "une course payee et notee existe"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/courses/crs-123"
+      },
+      "response": {
+        "body": {
+          "arrivee": {
+            "lat": 4.0612,
+            "lon": 9.7861
+          },
+          "chauffeurNom": "Paul Ngo",
+          "commission": 90,
+          "depart": {
+            "lat": 4.0511,
+            "lon": 9.7679
+          },
+          "distanceM": 2600,
+          "etat": "PAYEE",
+          "id": "crs-123",
+          "montant": 600,
+          "note": 5,
+          "passagerNom": "Aicha Mbarga"
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "content-type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.arrivee": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.chauffeurNom": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.commission": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.depart": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.distanceM": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.etat": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.montant": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.note": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.passagerNom": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.4"
+    },
+    "pactRust": {
+      "ffi": "0.5.8",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "bendskin-api"
+  }
+}
