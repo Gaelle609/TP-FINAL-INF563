@@ -83,6 +83,22 @@ describe('paiement - succes (EF-PAI-05)', () => {
     expect(profil.disponible).toBe(true);
   });
 
+  test('une latence sous le délai maximal est tolérée et produit un seul débit', async () => {
+    const { id, jP } = await courseTerminee();
+    await api('POST', '/api/test/passerelle', { corps: { mode: 'ok', latenceMs: 50 } });
+
+    const r = await api('POST', `/api/courses/${id}/payer`, {
+      corps: { operateur: 'MTN' }, jeton: jP, maintenant: D0,
+    });
+    expect(r.statut).toBe(200);
+    expect(r.donnees.etat).toBe('PAYEE');
+    expect(r.donnees.dernierPaiement).toBe('OK');
+
+    const rep = (await api('GET', '/api/test/passerelle')).donnees;
+    expect(rep.debits).toHaveLength(1);
+    expect(rep.debits[0].montant).toBe(600);
+  });
+
   // Cas limite d'arrondi du cahier : 525 FCFA -> 15 % = 78,75 -> 79 FCFA
   test('S1b : commission 79 pour un montant de 525 (cas limite du cahier)', async () => {
     const { id, jP } = await courseTermineeCourte();
