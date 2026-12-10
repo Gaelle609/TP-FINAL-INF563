@@ -5,6 +5,6 @@ export default {
   testRunner: 'vitest',
   mutate: ['src/domain/**/*.ts'],
   reporters: ['clear-text', 'html', 'progress'],
-  thresholds: { high: 85, low: 70, break: null },
+  thresholds: { high: 85, low: 70, break: 80 },
   vitest: { configFile: 'vitest.coverage.config.ts' },
 };

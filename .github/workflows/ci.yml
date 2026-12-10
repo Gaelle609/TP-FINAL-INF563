@@ -1,14 +1,142 @@
-# Pipeline de départ (séance 9) — à compléter : couverture, mutation, SAST, SCA, E2E, seuils bloquants
-name: ci
-on: [push, pull_request]
+name: CI - BendSkin Go
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
-  tests:
+  qualite:
+    name: Qualite - Typecheck, lint et couverture
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
+
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npx next build
+
+      - name: Verification TypeScript
+        run: npm run typecheck
+
+      - name: Analyse ESLint
+        run: npm run lint
+
+      - name: Tests et couverture avec seuils
+        run: npx vitest run --config vitest.coverage.config.ts --coverage
+
+  mutation:
+    name: Tests de mutation Stryker
+    runs-on: ubuntu-latest
+    needs: qualite
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Mutation testing
+        run: npx stryker run stryker.no-ano.config.mjs
+
+  securite:
+    name: SAST et dependances
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Audit des dependances de production
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Initialiser CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+
+      - name: Analyse CodeQL
+        uses: github/codeql-action/analyze@v4
+
+  build-e2e:
+    name: Build et tests E2E
+    runs-on: ubuntu-latest
+    needs: qualite
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Construire Next.js
+        run: npm run build
+        env:
+          JWT_SECRET: secret-de-test-tres-long-0123456789abcdef
+          MONGODB_URI: mongodb://127.0.0.1:27017/bendskin
+          TEST_MODE: "1"
+
+      - name: Lancer l'application
+        run: |
+          npm start > app.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://localhost:3000 > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat app.log
+          exit 1
+        env:
+          JWT_SECRET: secret-de-test-tres-long-0123456789abcdef
+          MONGODB_URI: mongodb://127.0.0.1:27017/bendskin
+          TEST_MODE: "1"
+
+      - name: Tests Playwright
+        run: npm run test:e2e
+        env:
+          BASE_URL: http://localhost:3000
+
+  anomalies:
+    name: Tests des anomalies documentees
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Executer les tests ANO
+        run: npx vitest run --testNamePattern='ANO-'
