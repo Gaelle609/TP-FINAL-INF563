@@ -1,0 +1,21 @@
+LOT 8 - ANALYSE DYNAMIQUE OWASP ZAP
+Application : BendSkin Go
+Cible : http://localhost:3001
+Outil : OWASP ZAP 2.17.0
+Type : Spider + analyse passive
+URLs découvertes : 49
+
+ALERTES :
+- 0 alerte élevée
+- 2 alertes moyennes :
+  1. Content Security Policy (CSP) Header Not Set
+  2. Missing Anti-clickjacking Header
+- 2 alertes faibles :
+  3. X-Powered-By Header Information Disclosure
+  4. X-Content-Type-Options Header Missing
+- Alertes informatives : détections de motifs dans des commentaires JavaScript, à examiner comme faux positifs potentiels.
+
+LIMITES :
+Scan passif uniquement. Aucun scan actif.
+Les contrôles d'accès, JWT et vulnérabilités métier sont évalués séparément par les tests API.
+Rapport HTML complet : rapport-zap.html

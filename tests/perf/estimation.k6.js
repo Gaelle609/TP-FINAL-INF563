@@ -4,18 +4,20 @@ import http from 'k6/http';
 import { check } from 'k6';
 
 export const options = {
-  stages: [
-    { duration: '30s', target: 20 },
-    { duration: '1m', target: 20 },
-    { duration: '15s', target: 0 },
-  ],
+  scenarios: {
+    charge_estimation: {
+      executor: 'constant-vus',
+      vus: 20,
+      duration: '1m',
+    },
+  },
   thresholds: {
     http_req_duration: ['p(95)<300'],
     http_req_failed: ['rate<0.01'],
   },
 };
 
-const BASE = __ENV.BASE_URL || 'http://localhost:3000';
+const BASE = __ENV.BASE_URL || 'http://localhost:3001';
 
 export default function () {
   const corps = JSON.stringify({

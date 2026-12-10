@@ -1,0 +1,76 @@
+# RAPPORT DE VALIDATION – LOT 7 : PERFORMANCE
+
+## 1. Objectif
+
+Ce lot vise à évaluer les performances, la capacité de traitement et la stabilité de l'application BendSkin Go sous différentes conditions de charge.
+
+## 2. Environnement de test
+
+- Application : BendSkin Go
+- Framework : Next.js 15.5.29
+- Base de données : MongoDB locale
+- Outil de test : Grafana k6 2.3.0
+- Environnement : Ubuntu 22.04
+- Port applicatif : 3001
+- Nombre de courses utilisées pour le test de capacité : 10 000
+
+## 3. Résultats des tests
+
+### ENF-PERF-01 – Test de charge
+
+- Charge : 20 utilisateurs virtuels.
+- Durée : 1 minute.
+- P95 mesuré : 173,57 ms.
+- Seuil attendu : inférieur à 300 ms.
+- Taux d'échec HTTP : 0 %.
+
+**Résultat : CONFORME.**
+
+### ENF-PERF-02 – Test de capacité
+
+- Données : 10 000 courses.
+- Charge : 10 utilisateurs virtuels.
+- Durée : 1 minute.
+- P95 mesuré : 6,35 secondes.
+- Seuil attendu : inférieur à 500 ms.
+- Taux d'échec HTTP : 0 %.
+- Taille de la réponse : environ 5 Mo.
+
+Un test complémentaire avec un seul utilisateur a également donné un P95 de 1,16 seconde.
+
+**Résultat : NON CONFORME.**
+
+Une consommation importante de données et un traitement potentiellement coûteux de la liste des courses constituent des pistes d'investigation.
+
+### ENF-PERF-03 – Test d'endurance
+
+- Charge : 20 utilisateurs virtuels.
+- Durée : 30 minutes.
+- P95 mesuré : 165,1 ms.
+- Seuil attendu : inférieur à 300 ms.
+- Taux d'échec HTTP : 4,17 %.
+- Requêtes en échec : 6 495.
+
+Des erreurs de connexion réinitialisée et de connexion refusée ont été observées pendant le test.
+
+**Résultat : NON CONFORME.**
+
+Le seuil de latence est respecté, mais le taux d'échec dépasse le maximum autorisé de 1 %.
+
+## 4. Observations techniques
+
+Après le test d'endurance, le processus Next.js présentait une consommation mémoire RSS d'environ 7,64 Go et une utilisation CPU de 73,8 % au moment de la mesure.
+
+Aucun événement OOM ou segfault correspondant n'a été trouvé dans les journaux consultés.
+
+Ces observations suggèrent une forte consommation de ressources. Elles ne permettent cependant pas de confirmer une fuite mémoire ni d'établir définitivement la cause des erreurs de connexion.
+
+## 5. Conclusion générale
+
+Les résultats montrent que l'application satisfait le critère de performance sous la charge définie dans ENF-PERF-01.
+
+Cependant, elle ne satisfait pas les exigences de capacité et d'endurance ENF-PERF-02 et ENF-PERF-03.
+
+Les anomalies sont documentées pour transmission à l'équipe de développement. Aucune modification du code métier n'a été effectuée dans le cadre de ces tests.
+
+**Bilan du lot 7 : PARTIELLEMENT CONFORME.**
