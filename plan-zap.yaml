@@ -1,0 +1,23 @@
+env:
+  contexts:
+    - name: "BendSkin"
+      urls:
+        - "http://localhost:3001"
+      includePaths:
+        - "http://localhost:3001.*"
+jobs:
+  - type: spider
+    parameters:
+      context: "BendSkin"
+      maxDuration: 2
+      maxDepth: 3
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: "traditional-html"
+      reportDir: "."
+      reportFile: "rapport-zap.html"
+      reportTitle: "Analyse de sécurité BendSkin Go"
+      reportDescription: "Scan passif OWASP ZAP - Lot 8 INF563"

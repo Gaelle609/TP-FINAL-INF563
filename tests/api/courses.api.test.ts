@@ -431,3 +431,25 @@ describe('403 pour un chauffeur non assigne sur arriver, demarrer, terminer', ()
     expect(rTerminer.statut).toBe(403);
   });
 });
+
+describe('LOT 8 - Sécurité : accès en lecture aux courses', () => {
+  test('ANO-SEC-02 : chauffeur non affecté peut lire une course (devrait être 403)', async () => {
+    const jP = await jetonPassager(0);
+    const id = await creerCourse(jP);
+    const jC = await jetonChauffeur(DEMO.chauffeurs[1].id);
+
+    const r = await api('GET', `/api/courses/${id}`, { jeton: jC });
+
+    expect(r.statut).toBe(403);
+  });
+});
+
+describe('LOT 8 - Sécurité : jetons invalides', () => {
+  test('401 avec un jeton falsifié', async () => {
+    const r = await api('GET', '/api/courses/inexistant-xyz', {
+      jeton: 'ceci-nest-pas-un-jwt',
+    });
+
+    expect(r.statut).toBe(401);
+  });
+});
